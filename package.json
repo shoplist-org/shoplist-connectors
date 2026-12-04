@@ -1,0 +1,36 @@
+{
+    "name": "shoplist-connectors",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "packageManager": "pnpm@12.15.0",
+    "scripts": {
+        "lint": "eslint . && pnpm format:check",
+        "lint:n8n": "pnpm --filter n8n-nodes-shoplist lint",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json && pnpm --filter n8n-nodes-shoplist typecheck",
+        "test": "pnpm check:types && vitest run",
+        "check:types": "node packages/client/scripts/openapi.mjs check",
+        "generate:types": "node packages/client/scripts/openapi.mjs generate",
+        "refresh:openapi": "node packages/client/scripts/openapi.mjs refresh",
+        "build:n8n": "pnpm --filter n8n-nodes-shoplist... build",
+        "smoke": "tsx packages/client/scripts/smoke.ts"
+    },
+    "devDependencies": {
+        "@apify/eslint-config": "2.0.6",
+        "@types/node": "22.20.7",
+        "eslint": "9.39.5",
+        "eslint-config-prettier": "10.1.8",
+        "globals": "17.15.0",
+        "openapi-typescript": "7.13.0",
+        "prettier": "3.10.1",
+        "tsx": "4.23.15",
+        "typescript": "5.9.3",
+        "typescript-eslint": "8.74.0",
+        "vitest": "5.1.2"
+    }
+}

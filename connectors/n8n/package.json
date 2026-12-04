@@ -1,0 +1,52 @@
+{
+    "name": "n8n-nodes-shoplist",
+    "version": "0.1.0",
+    "description": "Search, count, and enrich Shopify stores and look up apps with Shoplist",
+    "license": "MIT",
+    "homepage": "https://shoplist.co/docs",
+    "keywords": [
+        "n8n-community-node-package",
+        "shoplist",
+        "shopify"
+    ],
+    "author": {
+        "name": "Shoplist",
+        "email": "support@shoplist.co"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/shoplist-org/shoplist-connectors.git",
+        "directory": "connectors/n8n"
+    },
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "scripts": {
+        "build": "n8n-node build && node scripts/bundle.mjs",
+        "lint": "n8n-node lint",
+        "typecheck": "tsc --noEmit -p tsconfig.json"
+    },
+    "files": [
+        "dist"
+    ],
+    "n8n": {
+        "n8nNodesApiVersion": 1,
+        "strict": true,
+        "credentials": [
+            "dist/credentials/ShoplistApi.credentials.js"
+        ],
+        "nodes": [
+            "dist/nodes/Shoplist/Shoplist.node.js"
+        ]
+    },
+    "devDependencies": {
+        "@n8n/node-cli": "1.5.1",
+        "@shoplist/api-client": "workspace:*",
+        "esbuild": "0.28.2",
+        "eslint": "9.29.0",
+        "typescript": "5.9.3"
+    },
+    "peerDependencies": {
+        "n8n-workflow": "*"
+    }
+}

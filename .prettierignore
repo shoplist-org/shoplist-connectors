@@ -1,0 +1,5 @@
+**/.artifacts/
+**/dist/
+packages/client/openapi/v1.json
+packages/client/src/openapi.generated.ts
+pnpm-lock.yaml

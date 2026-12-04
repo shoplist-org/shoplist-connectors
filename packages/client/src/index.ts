@@ -1,0 +1,173 @@
+import type { components, operations } from './openapi.generated.js';
+
+export { partnerOAuth } from './oauth.js';
+export type { components, operations, paths } from './openapi.generated.js';
+
+type JsonOperation = {
+    responses: { 200: { content: { 'application/json': unknown } } };
+};
+
+type JsonResponse<T extends JsonOperation> = T['responses'][200]['content']['application/json'];
+type JsonRequest<T extends { requestBody: { content: { 'application/json': unknown } } }> =
+    T['requestBody']['content']['application/json'];
+
+export type SearchStoresInput = JsonRequest<operations['searchStores']>;
+export type CountStoresInput = JsonRequest<operations['countStores']>;
+export type EnrichStoresInput = JsonRequest<operations['enrichStores']>;
+export type StoreFilters = NonNullable<SearchStoresInput['filters']>;
+export type GetStoreQuery = NonNullable<operations['getStore']['parameters']['query']>;
+export type SearchStoresResponse = JsonResponse<operations['searchStores']>;
+export type CountStoresResponse = JsonResponse<operations['countStores']>;
+export type EnrichStoresResponse = JsonResponse<operations['enrichStores']>;
+export type GetStoreResponse = JsonResponse<operations['getStore']>;
+export type GetAppResponse = JsonResponse<operations['getApp']>;
+export type MeResponse = JsonResponse<operations['getMe']>;
+export type ShoplistProblem = components['schemas']['Problem'];
+
+export const SHOPLIST_API_URL = 'https://api.shoplist.co';
+
+export interface ShoplistClientOptions {
+    token: string;
+    baseUrl?: string;
+    fetch?: typeof fetch;
+    maxRetries?: 0 | 1 | 2;
+}
+
+export interface IdempotencyOptions {
+    idempotencyKey?: string;
+}
+
+export interface ShoplistResponse<T> {
+    body: T;
+    status: number;
+    request_id: string | null;
+}
+
+export class ShoplistApiError extends Error {
+    constructor(
+        public readonly code: ShoplistProblem['code'] | 'http_error',
+        public readonly status: number,
+        public readonly detail: string,
+        public readonly request_id: string | null,
+    ) {
+        super(detail);
+        this.name = 'ShoplistApiError';
+    }
+}
+
+const MAX_RETRY_DELAY_MS = 30_000;
+
+function retryDelay(response: Response): number | undefined {
+    const header = response.headers.get('Retry-After')?.trim();
+    if (!header) return undefined;
+    const delay = /^\d+$/.test(header) ? Number(header) * 1_000 : Math.max(0, Date.parse(header) - Date.now());
+    // Surface long waits to the caller so a retry never goes out before the server's deadline.
+    return delay <= MAX_RETRY_DELAY_MS ? delay : undefined;
+}
+
+async function apiError(response: Response): Promise<ShoplistApiError> {
+    let value: unknown;
+    if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/problem+json') {
+        value = await response.json().catch(() => undefined);
+    } else {
+        await response.body?.cancel().catch(() => undefined);
+    }
+    const problem: Partial<ShoplistProblem> = value && typeof value === 'object' ? value : {};
+    return new ShoplistApiError(
+        typeof problem.code === 'string' ? problem.code : 'http_error',
+        response.status,
+        typeof problem.detail === 'string' ? problem.detail : `Shoplist API returned HTTP ${response.status}.`,
+        typeof problem.request_id === 'string' ? problem.request_id : response.headers.get('X-Request-Id'),
+    );
+}
+
+function pathSegment(value: string): string {
+    if (value === '' || value === '.' || value === '..') throw new TypeError('Invalid Shoplist identifier.');
+    return encodeURIComponent(value);
+}
+
+export class ShoplistClient {
+    private readonly baseUrl: string;
+    private readonly fetcher: typeof fetch;
+    private readonly maxRetries: number;
+    private readonly token: string;
+
+    constructor({ token, baseUrl = SHOPLIST_API_URL, fetch: fetcher, maxRetries = 2 }: ShoplistClientOptions) {
+        this.baseUrl = baseUrl.replace(/\/+$/, '');
+        this.fetcher = fetcher ?? (async (url, options) => fetch(url, options));
+        this.maxRetries = Math.min(2, maxRetries);
+        this.token = token;
+    }
+
+    async getMe(): Promise<ShoplistResponse<MeResponse>> {
+        return this.request('GET', '/v1/me');
+    }
+
+    async searchStores(
+        input: SearchStoresInput,
+        options?: IdempotencyOptions,
+    ): Promise<ShoplistResponse<SearchStoresResponse>> {
+        return this.request('POST', '/v1/stores/search', input, options);
+    }
+
+    async countStores(input: CountStoresInput): Promise<ShoplistResponse<CountStoresResponse>> {
+        return this.request('POST', '/v1/stores/count', input);
+    }
+
+    async enrichStores(
+        input: EnrichStoresInput,
+        options?: IdempotencyOptions,
+    ): Promise<ShoplistResponse<EnrichStoresResponse>> {
+        return this.request('POST', '/v1/stores/enrich', input, options);
+    }
+
+    async getStore(
+        store: operations['getStore']['parameters']['path']['store'],
+        query?: GetStoreQuery,
+    ): Promise<ShoplistResponse<GetStoreResponse>> {
+        const search = query?.include === undefined ? '' : `?${new URLSearchParams({ include: query.include })}`;
+        return this.request('GET', `/v1/stores/${pathSegment(store)}${search}`);
+    }
+
+    async getApp(app: operations['getApp']['parameters']['path']['app']): Promise<ShoplistResponse<GetAppResponse>> {
+        return this.request('GET', `/v1/apps/${pathSegment(app)}`);
+    }
+
+    private async request<T>(
+        method: 'GET' | 'POST',
+        path: string,
+        input?: object,
+        options?: IdempotencyOptions,
+    ): Promise<ShoplistResponse<T>> {
+        const headers: Record<string, string> = {
+            Accept: 'application/json, application/problem+json',
+            Authorization: `Bearer ${this.token}`,
+        };
+        const body = input === undefined ? undefined : JSON.stringify(input);
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        if (options?.idempotencyKey !== undefined) headers['Idempotency-Key'] = options.idempotencyKey;
+
+        for (let attempt = 0; ; attempt++) {
+            const response = await this.fetcher(`${this.baseUrl}${path}`, { method, headers, body, redirect: 'error' });
+            if (response.ok) {
+                return {
+                    body: (await response.json()) as T,
+                    status: response.status,
+                    request_id: response.headers.get('X-Request-Id'),
+                };
+            }
+
+            if (attempt < this.maxRetries && (response.status === 429 || response.status === 503)) {
+                const delay = retryDelay(response);
+                if (delay !== undefined) {
+                    await response.body?.cancel().catch(() => undefined);
+                    await new Promise<void>((resolve) => {
+                        setTimeout(resolve, delay);
+                    });
+                    continue;
+                }
+            }
+            throw await apiError(response);
+        }
+    }
+}
