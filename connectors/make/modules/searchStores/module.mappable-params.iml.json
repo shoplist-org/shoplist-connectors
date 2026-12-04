@@ -1,0 +1,100 @@
+[
+    {
+        "name": "filters",
+        "type": "json",
+        "label": "Filters",
+        "required": true,
+        "default": "{}",
+        "help": "Enter a Shoplist filter object, for example {\"countries\":[\"US\"]}. Use {} for an unfiltered request."
+    },
+    {
+        "name": "sort",
+        "type": "select",
+        "label": "Sort",
+        "default": "top",
+        "options": [
+            {
+                "value": "top",
+                "label": "Top"
+            },
+            {
+                "value": "newest",
+                "label": "Newest"
+            },
+            {
+                "value": "id",
+                "label": "Stable Store ID"
+            }
+        ]
+    },
+    {
+        "name": "limit",
+        "type": "integer",
+        "label": "Limit",
+        "required": true,
+        "default": 25,
+        "validate": {
+            "min": 1,
+            "max": 3200
+        },
+        "help": "Maximum total number of stores to return across pages."
+    },
+    {
+        "name": "include",
+        "type": "select",
+        "label": "Include Groups",
+        "multiple": true,
+        "options": [
+            {
+                "value": "location",
+                "label": "Location"
+            },
+            {
+                "value": "company",
+                "label": "Company"
+            },
+            {
+                "value": "traffic",
+                "label": "Traffic"
+            },
+            {
+                "value": "apps",
+                "label": "Apps"
+            },
+            {
+                "value": "contact_channels",
+                "label": "Contact Channels"
+            },
+            {
+                "value": "social",
+                "label": "Social"
+            },
+            {
+                "value": "storefront",
+                "label": "Storefront"
+            }
+        ],
+        "advanced": true,
+        "default": ["location", "company", "traffic", "apps"]
+    },
+    {
+        "name": "cursor",
+        "type": "text",
+        "label": "Starting Cursor",
+        "advanced": true,
+        "validate": {
+            "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "help": "Use a Shoplist cursor from a previous search with the same filters and sort."
+    },
+    {
+        "name": "idempotencyKey",
+        "type": "text",
+        "label": "Idempotency Key",
+        "advanced": true,
+        "validate": {
+            "pattern": "^[!-~]{1,255}$"
+        },
+        "help": "Reuse a key with the same inputs when retrying the operation."
+    }
+]

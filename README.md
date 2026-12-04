@@ -1,11 +1,12 @@
 # Shoplist connectors
 
-Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The n8n node and Zapier integration support searching stores, getting a store, enriching domains, counting stores, and getting an app.
+Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The n8n node, the Zapier integration and the Make custom app support searching stores, getting a store, enriching domains, counting stores, and getting an app.
 
 - `packages/client` provides the shared TypeScript client, the versioned OpenAPI snapshot, and partner OAuth constants.
 - `connectors/n8n` contains the Shoplist node and its API key credential.
 - `connectors/zapier` contains the Zapier actions and Shoplist partner OAuth configuration.
-- `test/n8n` and `test/zapier` exercise the connectors with mocked HTTP. The client tests live with the client.
+- `connectors/make` contains the Make Apps Editor project and its OAuth 2.0 and API key connections.
+- `test/n8n` and `test/zapier` exercise the connectors with mocked HTTP; `test/make` checks the Make project against Make's published schemas and Shoplist's OpenAPI snapshot offline. The client tests live with the client.
 
 ## Develop
 
@@ -21,7 +22,7 @@ pnpm build:n8n
 pnpm validate:zapier
 ```
 
-`pnpm test` checks the generated types against the committed OpenAPI snapshot before running Vitest. Run `pnpm generate:types` after editing the snapshot, or refresh the snapshot and types together.
+`pnpm test` checks the generated types and Make definitions before running Vitest. Run `pnpm generate:types` after editing the OpenAPI snapshot, or refresh the snapshot and types together. Run `pnpm generate:make` after changing the shared partner OAuth constants or the Make modules' OpenAPI response schemas.
 
 ```sh
 # Use the public documentation snapshot.
@@ -48,6 +49,14 @@ Search and Count accept the API's filter object as JSON, such as `{"countries":[
 The integration uses Shoplist partner OAuth with PKCE and labels the connection with the team name from `GET /v1/me`. For a separately approved setup, configure `CLIENT_ID` and `CLIENT_SECRET` in Zapier. The redirect URI follows `https://zapier.com/dashboard/auth/oauth/return/App{ZAPIER_APP_ID}CLIAPI/`. Copy the exact URI from the registered integration's Authentication settings when creating the Shoplist partner client. [Zapier OAuth setup](https://docs.zapier.com/integrations/build/oauth#oauth-redirect-url)
 
 `pnpm validate:zapier` bundles the shared client, then runs `zapier-platform validate --without-style` locally. The mocked tests cover the OAuth request templates, the refresh signal and token exchange, and all five actions.
+
+## Set up the Make custom app
+
+For a separately approved setup, create an empty private **Shoplist** custom app in Make. Open `connectors/make` in VS Code with the Make Apps Editor extension. Right-click `makecomapp.json`, select **Deploy to Make**, and add an origin for the new app. Enter its Make zone API URL, app ID, and version. Point the origin at a Make deployment API token file under the local `.secrets/` directory. Select the origin and deploy the unpaired connections and modules as new components. In Scenario Builder, the app should offer both Shoplist connection types on each module. [Make's deployment guide](https://developers.make.com/custom-apps-documentation/get-started/choose-how-to-build-your-custom-app/apps-sdk/local-development-for-apps/deploy-changes-from-local-app-to-make-app) · [Origin setup](https://developers.make.com/custom-apps-documentation/get-started/choose-how-to-build-your-custom-app/apps-sdk/local-development-for-apps/create-a-new-app-origin)
+
+In the scenario, choose **Shoplist OAuth 2.0** and enter the Shoplist partner client ID and secret in the connection form. Register `https://www.make.com/oauth/cb/app` as the partner client's redirect URI. Alternatively, choose **Shoplist API Key** and enter a workspace key with `stores:read` for store modules and `apps:read` for app lookups. Both connections validate against `GET /v1/me`. [Make's OAuth connection documentation](https://developers.make.com/custom-apps-documentation/app-components/connections/oauth2)
+
+Search and Count accept a JSON filter object such as `{"countries":["US"]}`. Search follows Shoplist cursors and emits one bundle per store up to **Limit**. **Starting Cursor** accepts a cursor from a Shoplist search with the same filters and sort. Enrich Domains accepts 1–100 domains or storefront URLs as an array and returns one result per input. To retry Search or Enrich with the same inputs, reuse the optional **Idempotency Key**. Search derives a distinct key for each page.
 
 ## Production smoke check
 

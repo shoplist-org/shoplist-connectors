@@ -1,0 +1,21 @@
+{
+    "url": "https://api.shoplist.co/v1/me",
+    "method": "GET",
+    "headers": {
+        "authorization": "Bearer {{parameters.apiKey}}"
+    },
+    "followRedirects": false,
+    "followAllRedirects": false,
+    "response": {
+        "valid": "{{statusCode == 200 && body.data.object == 'principal'}}",
+        "error": {
+            "message": "[{{statusCode}}] Shoplist could not validate the API key."
+        },
+        "data": {
+            "accessToken": "{{parameters.apiKey}}"
+        }
+    },
+    "log": {
+        "sanitize": ["request.headers.authorization"]
+    }
+}

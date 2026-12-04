@@ -1,0 +1,10 @@
+[
+    {
+        "name": "filters",
+        "type": "json",
+        "label": "Filters",
+        "required": true,
+        "default": "{}",
+        "help": "Enter a Shoplist filter object, for example {\"countries\":[\"US\"]}. Use {} for an unfiltered request."
+    }
+]

@@ -1,0 +1,16 @@
+[
+    {
+        "name": "data",
+        "type": "collection",
+        "spec": [
+            {
+                "name": "count",
+                "type": "integer"
+            },
+            {
+                "name": "counted_at",
+                "type": "date"
+            }
+        ]
+    }
+]

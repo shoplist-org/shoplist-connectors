@@ -1,0 +1,36 @@
+{
+    "url": "/v1/stores/search",
+    "method": "POST",
+    "type": "json",
+    "headers": {
+        "Idempotency-Key": "{{if(parameters.idempotencyKey, sha256(parameters.idempotencyKey + ':' + ifempty(parameters.cursor, '')), undefined)}}"
+    },
+    "body": {
+        "filters": "{{parameters.filters}}",
+        "sort": "{{parameters.sort}}",
+        "include": "{{parameters.include}}",
+        "limit": "{{min(100, parameters.limit)}}",
+        "cursor": "{{ifempty(parameters.cursor, undefined)}}"
+    },
+    "pagination": {
+        "condition": "{{body.has_more && body.next_cursor && temp.remaining > 0}}",
+        "headers": {
+            "Idempotency-Key": "{{if(parameters.idempotencyKey, sha256(parameters.idempotencyKey + ':' + body.next_cursor), undefined)}}"
+        },
+        "body": {
+            "filters": "{{parameters.filters}}",
+            "sort": "{{parameters.sort}}",
+            "include": "{{parameters.include}}",
+            "limit": "{{min(100, temp.remaining)}}",
+            "cursor": "{{body.next_cursor}}"
+        }
+    },
+    "response": {
+        "temp": {
+            "remaining": "{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}"
+        },
+        "iterate": "{{body.data}}",
+        "output": "{{item}}",
+        "limit": "{{parameters.limit}}"
+    }
+}

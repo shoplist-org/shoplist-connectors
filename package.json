@@ -13,7 +13,9 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json && pnpm --filter n8n-nodes-shoplist typecheck",
-        "test": "pnpm check:types && vitest run",
+        "test": "pnpm check:types && pnpm check:make && vitest run",
+        "check:make": "tsx connectors/make/scripts/generate.mjs --check",
+        "generate:make": "tsx connectors/make/scripts/generate.mjs",
         "check:types": "node packages/client/scripts/openapi.mjs check",
         "generate:types": "node packages/client/scripts/openapi.mjs generate",
         "refresh:openapi": "node packages/client/scripts/openapi.mjs refresh",
@@ -24,6 +26,7 @@
     "devDependencies": {
         "@apify/eslint-config": "2.0.6",
         "@types/node": "22.20.7",
+        "ajv": "6.15.0",
         "eslint": "9.39.5",
         "eslint-config-prettier": "10.1.8",
         "globals": "17.15.0",

@@ -1,0 +1,15 @@
+{
+    "url": "/v1/stores/enrich",
+    "method": "POST",
+    "type": "json",
+    "headers": {
+        "Idempotency-Key": "{{ifempty(parameters.idempotencyKey, undefined)}}"
+    },
+    "body": {
+        "domains": "{{parameters.domains}}",
+        "include": "{{parameters.include}}"
+    },
+    "response": {
+        "output": "{{body}}"
+    }
+}

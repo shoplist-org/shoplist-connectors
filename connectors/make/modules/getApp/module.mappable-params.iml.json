@@ -1,0 +1,12 @@
+[
+    {
+        "name": "app",
+        "type": "text",
+        "label": "App ID or Handle",
+        "required": true,
+        "validate": {
+            "max": 120,
+            "pattern": "^(?!\\.{1,2}$)(?=.*\\S).+$"
+        }
+    }
+]

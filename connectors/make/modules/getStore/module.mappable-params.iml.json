@@ -1,0 +1,50 @@
+[
+    {
+        "name": "store",
+        "type": "text",
+        "label": "Store Domain or ID",
+        "required": true,
+        "validate": {
+            "max": 500,
+            "pattern": "^(?!\\.{1,2}$)(?=.*\\S).+$"
+        }
+    },
+    {
+        "name": "include",
+        "type": "select",
+        "label": "Include Groups",
+        "multiple": true,
+        "options": [
+            {
+                "value": "location",
+                "label": "Location"
+            },
+            {
+                "value": "company",
+                "label": "Company"
+            },
+            {
+                "value": "traffic",
+                "label": "Traffic"
+            },
+            {
+                "value": "apps",
+                "label": "Apps"
+            },
+            {
+                "value": "contact_channels",
+                "label": "Contact Channels"
+            },
+            {
+                "value": "social",
+                "label": "Social"
+            },
+            {
+                "value": "storefront",
+                "label": "Storefront"
+            }
+        ],
+        "advanced": true,
+        "default": ["location", "company", "traffic", "apps"]
+    }
+]

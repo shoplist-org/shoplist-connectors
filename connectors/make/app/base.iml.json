@@ -1,0 +1,17 @@
+{
+    "baseUrl": "https://api.shoplist.co",
+    "headers": {
+        "accept": "application/json, application/problem+json",
+        "authorization": "Bearer {{connection.accessToken}}"
+    },
+    "followRedirects": false,
+    "followAllRedirects": false,
+    "response": {
+        "error": {
+            "message": "[{{statusCode}}] {{ifempty(body.detail, 'Shoplist API request failed.')}}"
+        }
+    },
+    "log": {
+        "sanitize": ["request.headers.authorization"]
+    }
+}

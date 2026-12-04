@@ -1,0 +1,1 @@
+These files are the [Make Apps Editor schemas](https://github.com/integromat/vscode-apps-sdk/tree/c8290d1342bbde2384914313e2a604c636832025/syntaxes) from revision `c8290d1342bbde2384914313e2a604c636832025`. The license is included. Tests use these snapshots for offline validation. The manifest schema has its final blank line removed.

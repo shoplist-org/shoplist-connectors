@@ -1,0 +1,9 @@
+[
+    {
+        "name": "apiKey",
+        "type": "password",
+        "label": "Shoplist API Key",
+        "required": true,
+        "editable": true
+    }
+]

@@ -1,0 +1,107 @@
+{
+    "fileVersion": 1,
+    "generalCodeFiles": {
+        "base": "app/base.iml.json",
+        "common": null,
+        "groups": null,
+        "readme": null
+    },
+    "components": {
+        "connection": {
+            "oauth": {
+                "label": "Shoplist OAuth 2.0",
+                "connectionType": "oauth",
+                "codeFiles": {
+                    "params": "connections/oauth/connection.params.iml.json",
+                    "communication": "connections/oauth/connection.oauth-communication.iml.json",
+                    "defaultScope": "connections/oauth/connection.default-scope.iml.json",
+                    "scopeList": "connections/oauth/connection.scope-list.iml.json"
+                }
+            },
+            "apiKey": {
+                "label": "Shoplist API Key",
+                "connectionType": "basic",
+                "codeFiles": {
+                    "params": "connections/apiKey/connection.params.iml.json",
+                    "communication": "connections/apiKey/connection.communication.iml.json"
+                }
+            }
+        },
+        "endpoint": {},
+        "function": {},
+        "module": {
+            "searchStores": {
+                "label": "Search Stores",
+                "description": "Search Shopify stores with Shoplist filters.",
+                "moduleType": "search",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/searchStores/module.params.iml.json",
+                    "mappableParams": "modules/searchStores/module.mappable-params.iml.json",
+                    "communication": "modules/searchStores/module.communication.iml.json",
+                    "interface": "modules/searchStores/module.interface.iml.json"
+                }
+            },
+            "getStore": {
+                "label": "Get a Store",
+                "description": "Look up a Shopify store by domain or ID.",
+                "moduleType": "action",
+                "actionCrud": "read",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/getStore/module.params.iml.json",
+                    "mappableParams": "modules/getStore/module.mappable-params.iml.json",
+                    "communication": "modules/getStore/module.communication.iml.json",
+                    "interface": "modules/getStore/module.interface.iml.json"
+                }
+            },
+            "enrichDomains": {
+                "label": "Enrich Domains",
+                "description": "Look up each domain or storefront URL in a batch.",
+                "moduleType": "action",
+                "actionCrud": "read",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/enrichDomains/module.params.iml.json",
+                    "mappableParams": "modules/enrichDomains/module.mappable-params.iml.json",
+                    "communication": "modules/enrichDomains/module.communication.iml.json",
+                    "interface": "modules/enrichDomains/module.interface.iml.json"
+                }
+            },
+            "countStores": {
+                "label": "Count Stores",
+                "description": "Count Shopify stores that match the supplied filters.",
+                "moduleType": "action",
+                "actionCrud": "read",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/countStores/module.params.iml.json",
+                    "mappableParams": "modules/countStores/module.mappable-params.iml.json",
+                    "communication": "modules/countStores/module.communication.iml.json",
+                    "interface": "modules/countStores/module.interface.iml.json"
+                }
+            },
+            "getApp": {
+                "label": "Get an App",
+                "description": "Look up a Shopify app by ID or App Store handle.",
+                "moduleType": "action",
+                "actionCrud": "read",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/getApp/module.params.iml.json",
+                    "mappableParams": "modules/getApp/module.mappable-params.iml.json",
+                    "communication": "modules/getApp/module.communication.iml.json",
+                    "interface": "modules/getApp/module.interface.iml.json"
+                }
+            }
+        },
+        "rpc": {},
+        "webhook": {}
+    },
+    "origins": []
+}

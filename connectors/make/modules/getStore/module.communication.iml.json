@@ -1,0 +1,11 @@
+{
+    "url": "/v1/stores/{{encodeURL(parameters.store)}}",
+    "encodeUrl": false,
+    "method": "GET",
+    "qs": {
+        "include": "{{if(length(parameters.include) > 0, join(parameters.include, ','), undefined)}}"
+    },
+    "response": {
+        "output": "{{body}}"
+    }
+}

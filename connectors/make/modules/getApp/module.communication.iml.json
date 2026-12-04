@@ -1,0 +1,8 @@
+{
+    "url": "/v1/apps/{{encodeURL(parameters.app)}}",
+    "encodeUrl": false,
+    "method": "GET",
+    "response": {
+        "output": "{{body}}"
+    }
+}

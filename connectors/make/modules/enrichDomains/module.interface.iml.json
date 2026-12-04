@@ -1,0 +1,458 @@
+[
+    {
+        "name": "data",
+        "type": "array",
+        "spec": {
+            "type": "collection",
+            "spec": [
+                {
+                    "name": "input",
+                    "type": "text"
+                },
+                {
+                    "name": "normalized",
+                    "type": "text"
+                },
+                {
+                    "name": "outcome",
+                    "type": "text"
+                },
+                {
+                    "name": "store",
+                    "type": "collection",
+                    "spec": [
+                        {
+                            "name": "object",
+                            "type": "text"
+                        },
+                        {
+                            "name": "id",
+                            "type": "text"
+                        },
+                        {
+                            "name": "domain",
+                            "type": "text"
+                        },
+                        {
+                            "name": "name",
+                            "type": "text"
+                        },
+                        {
+                            "name": "status",
+                            "type": "text"
+                        },
+                        {
+                            "name": "url",
+                            "type": "text"
+                        },
+                        {
+                            "name": "other_domains",
+                            "type": "array",
+                            "spec": {
+                                "type": "text"
+                            }
+                        },
+                        {
+                            "name": "myshopify_domain",
+                            "type": "text"
+                        },
+                        {
+                            "name": "shopify_shop_id",
+                            "type": "text"
+                        },
+                        {
+                            "name": "description",
+                            "type": "text"
+                        },
+                        {
+                            "name": "logo_url",
+                            "type": "text"
+                        },
+                        {
+                            "name": "category",
+                            "type": "text"
+                        },
+                        {
+                            "name": "subcategory",
+                            "type": "text"
+                        },
+                        {
+                            "name": "first_recorded_at",
+                            "type": "date"
+                        },
+                        {
+                            "name": "last_checked_at",
+                            "type": "date"
+                        },
+                        {
+                            "name": "location",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "country",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "state",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "city",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "currency",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "ships_to_countries",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "name": "company",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "employees",
+                                    "type": "collection",
+                                    "spec": [
+                                        {
+                                            "name": "count",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "min",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "max",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "label",
+                                            "type": "text"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "name": "estimated_annual_revenue",
+                                    "type": "collection",
+                                    "spec": [
+                                        {
+                                            "name": "label",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "name": "min_usd",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "max_usd",
+                                            "type": "integer"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "name": "founded_year",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "address",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "description",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "linkedin_followers",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "built_by_agency",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "funding",
+                                    "type": "collection",
+                                    "spec": [
+                                        {
+                                            "name": "total_usd",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "latest_round",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "name": "latest_amount_usd",
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "name": "latest_on",
+                                            "type": "text"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "name": "traffic",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "score",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "rank_tier",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "rank_tier_year_ago",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "rank_trend",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "rank_month",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "ranked_market_countries",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "mobile_visit_share",
+                                    "type": "number"
+                                }
+                            ]
+                        },
+                        {
+                            "name": "apps",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "total",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "returned",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "truncated",
+                                    "type": "boolean"
+                                },
+                                {
+                                    "name": "items",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "collection",
+                                        "spec": [
+                                            {
+                                                "name": "id",
+                                                "type": "text"
+                                            },
+                                            {
+                                                "name": "handle",
+                                                "type": "text"
+                                            },
+                                            {
+                                                "name": "name",
+                                                "type": "text"
+                                            },
+                                            {
+                                                "name": "category",
+                                                "type": "text"
+                                            },
+                                            {
+                                                "name": "developer",
+                                                "type": "text"
+                                            },
+                                            {
+                                                "name": "first_detected_at",
+                                                "type": "date"
+                                            },
+                                            {
+                                                "name": "currently_installed",
+                                                "type": "boolean"
+                                            }
+                                        ]
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "name": "contact_channels",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "primary_email",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "emails",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "primary_phone",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "phones",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "checked_at",
+                                    "type": "date"
+                                }
+                            ]
+                        },
+                        {
+                            "name": "social",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "instagram_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "instagram_followers",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "facebook_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "tiktok_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "x_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "youtube_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "pinterest_url",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "linkedin_url",
+                                    "type": "text"
+                                }
+                            ]
+                        },
+                        {
+                            "name": "storefront",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "shopify_plus",
+                                    "type": "boolean"
+                                },
+                                {
+                                    "name": "storefront_type",
+                                    "type": "text"
+                                },
+                                {
+                                    "name": "theme",
+                                    "type": "collection",
+                                    "spec": [
+                                        {
+                                            "name": "name",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "name": "version",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "name": "is_paid",
+                                            "type": "boolean"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "name": "payment_methods",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "accepted_cards",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "shop_pay_installments",
+                                    "type": "boolean"
+                                },
+                                {
+                                    "name": "checkout_apps",
+                                    "type": "array",
+                                    "spec": {
+                                        "type": "text"
+                                    }
+                                },
+                                {
+                                    "name": "product_count",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "collection_count",
+                                    "type": "integer"
+                                },
+                                {
+                                    "name": "core_web_vitals",
+                                    "type": "collection",
+                                    "spec": [
+                                        {
+                                            "name": "status",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "name": "lcp_ms",
+                                            "type": "number"
+                                        },
+                                        {
+                                            "name": "inp_ms",
+                                            "type": "number"
+                                        },
+                                        {
+                                            "name": "cls",
+                                            "type": "number"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+]

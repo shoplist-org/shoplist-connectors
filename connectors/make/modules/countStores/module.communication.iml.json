@@ -1,0 +1,11 @@
+{
+    "url": "/v1/stores/count",
+    "method": "POST",
+    "type": "json",
+    "body": {
+        "filters": "{{parameters.filters}}"
+    },
+    "response": {
+        "output": "{{body}}"
+    }
+}
