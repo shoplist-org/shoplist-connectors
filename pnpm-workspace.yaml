@@ -2,6 +2,8 @@ packages:
     - 'packages/*'
     - 'connectors/*'
 
+minimumReleaseAge: 1440
+
 overrides:
     n8n-workflow: 3.4.1
 

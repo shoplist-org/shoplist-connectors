@@ -1,0 +1,22 @@
+{
+    "name": "shoplist-zapier",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "dist/index.js",
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "scripts": {
+        "_zapier-build": "pnpm --filter @shoplist/api-client build && esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --external:zapier-platform-core --outfile=dist/index.js",
+        "validate": "DISABLE_ZAPIER_ANALYTICS=1 NO_UPDATE_NOTIFIER=1 zapier-platform validate --without-style"
+    },
+    "dependencies": {
+        "zapier-platform-core": "19.3.0"
+    },
+    "devDependencies": {
+        "@shoplist/api-client": "workspace:*",
+        "esbuild": "0.28.2",
+        "zapier-platform-cli": "19.3.0"
+    }
+}

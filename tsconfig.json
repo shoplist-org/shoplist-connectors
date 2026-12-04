@@ -6,6 +6,12 @@
             "@shoplist/api-client": ["./packages/client/src/index.ts"]
         }
     },
-    "include": ["packages/client/**/*.ts", "connectors/n8n/**/*.ts", "vitest.config.ts", "test/**/*.ts"],
+    "include": [
+        "packages/client/**/*.ts",
+        "connectors/n8n/**/*.ts",
+        "connectors/zapier/**/*.ts",
+        "vitest.config.ts",
+        "test/**/*.ts"
+    ],
     "exclude": ["**/dist", "**/node_modules"]
 }
