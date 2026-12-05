@@ -1,5 +1,5 @@
 {
-    "url": "/v1/apps/{{encodeURL(parameters.app)}}",
+    "url": "/apps/{{encodeURL(parameters.app)}}",
     "encodeUrl": false,
     "method": "GET",
     "response": {

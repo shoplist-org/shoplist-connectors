@@ -4,12 +4,13 @@ import connectorFields from '../../../packages/client/src/connector-fields.ts';
 import shoplistOAuth from '../../../packages/client/src/oauth.ts';
 
 const { partnerOAuth } = shoplistOAuth;
-const { actionDescriptions, advancedFiltersHelp, contactFields, creditLimitHelp, storeBooleanFields, storeListFields } =
-    connectorFields;
+const { advancedFiltersHelp, contactFields, creditLimitHelp, storeBooleanFields, storeListFields } = connectorFields;
 const appRoot = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('makecomapp.json', appRoot), 'utf8'));
 const openapi = JSON.parse(readFileSync(new URL('../../../packages/client/openapi/v1.json', import.meta.url), 'utf8'));
 const check = process.argv.includes('--check');
+const apiVersionPath = new URL(partnerOAuth.resource).pathname;
+const apiPath = (path) => path.slice(apiVersionPath.length);
 
 function save(path, value) {
     const file = new URL(path, appRoot);
@@ -58,15 +59,36 @@ function tokenRequest(body, sensitiveFields, refreshToken) {
 }
 
 const oauthFiles = manifest.components.connection.oauth.codeFiles;
+const extraScopes = Object.keys(openapi.components.securitySchemes.partnerOAuth.flows.authorizationCode.scopes).filter(
+    (scope) => !partnerOAuth.scopes.includes(scope),
+);
 const scopeLabels = {
     offline_access: 'Stay connected when you are offline.',
     'stores:read': 'Search, count, and enrich stores.',
     'apps:read': 'Read Shopify App Store listings.',
     'contacts:search': 'Find masked contact previews.',
     'contacts:reveal': 'Read available contact details for unlocked stores.',
+    'usage:read': 'Read API usage and billing-period allowances.',
 };
+save(oauthFiles.params, [
+    { name: 'clientId', type: 'text', label: 'Shoplist Client ID', required: true, editable: true },
+    { name: 'clientSecret', type: 'password', label: 'Shoplist Client Secret', required: true, editable: true },
+    {
+        name: 'additionalScopes',
+        type: 'select',
+        label: 'Additional scopes',
+        multiple: true,
+        editable: true,
+        advanced: true,
+        options: extraScopes.map((scope) => ({ value: scope, label: scope })),
+        help: 'For **Make an API Call**, select the extra scopes your Shoplist partner client allows.',
+    },
+]);
 save(oauthFiles.defaultScope, partnerOAuth.scopes);
-save(oauthFiles.scopeList, Object.fromEntries(partnerOAuth.scopes.map((scope) => [scope, scopeLabels[scope]])));
+save(
+    oauthFiles.scopeList,
+    Object.fromEntries([...partnerOAuth.scopes, ...extraScopes].map((scope) => [scope, scopeLabels[scope]])),
+);
 save(oauthFiles.communication, {
     authorize: {
         url: partnerOAuth.authorizeUrl,
@@ -77,12 +99,12 @@ save(oauthFiles.communication, {
             resource: partnerOAuth.resource,
             response_type: 'code',
             redirect_uri: redirectUri,
-            scope: "{{join(oauth.scope, ' ')}}",
-            code_challenge: "{{base64url(sha256(temp.code_verifier, 'base64'))}}",
+            scope: "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
+            code_challenge: "{{shoplistBase64Url(sha256(temp.code_verifier, 'base64'))}}",
             code_challenge_method: 'S256',
         },
         response: { temp: { code: '{{query.code}}' } },
-        log: { sanitize: ['response.qs.code'] },
+        log: { sanitize: ['request.qs.state', 'response.qs.code', 'response.qs.state'] },
     },
     token: tokenRequest(
         {
@@ -117,20 +139,24 @@ save(oauthFiles.communication, {
 });
 
 const modules = manifest.components.module;
-for (const [key, module] of Object.entries(modules)) {
-    const action = { searchStores: 'findStores', getStore: 'findStore', getApp: 'findApp' }[key] ?? key;
-    if (module.description !== actionDescriptions[action]) {
-        throw new Error(`The Make description for ${module.label} must match the shared action description.`);
-    }
-}
+const requests = new Map();
 
 const categories = manifest.components.rpc.listCategories.codeFiles;
-save(categories.params, []);
+const categoryLimit = 500;
+save(categories.params, [
+    {
+        name: 'limit',
+        label: 'Limit',
+        type: 'integer',
+        default: categoryLimit,
+        validate: { min: 1, max: categoryLimit },
+    },
+]);
 save(categories.communication, {
-    url: '/v1/taxonomy',
+    url: '/taxonomy',
     method: 'GET',
     response: {
-        limit: 500,
+        limit: `{{min(${categoryLimit}, max(1, parseNumber(toString(ifempty(parameters.limit, ${categoryLimit})))))}}`,
         iterate: '{{body.data.categories}}',
         output: { label: '{{item.label}}', value: '{{item.value}}' },
     },
@@ -172,14 +198,21 @@ const storeFilterFields = [
                   help,
                   type: 'select',
                   multiple: true,
-                  options: 'rpc://listCategories',
+                  // A scenario's search limit must not truncate this picker.
+                  options: `rpc://listCategories?limit=${categoryLimit}`,
                   validate: { maxItems: storeSearch.filters.properties[name].maxItems },
               }
             : listField(name, label, storeSearch.filters.properties[name], help),
     ),
     ...Object.entries(storeBooleanFields).map(([name, label]) => ({ name, label, type: 'boolean' })),
-    { name: 'filters', label: 'Advanced Filters (JSON)', type: 'json', advanced: true, help: advancedFiltersHelp },
 ];
+const advancedFilters = {
+    name: 'filters',
+    label: 'Advanced filters (JSON)',
+    type: 'json',
+    advanced: true,
+    help: advancedFiltersHelp,
+};
 
 // Select only filled fields. Explicit false must override the advanced JSON value.
 const presentKeys = [
@@ -202,16 +235,8 @@ const sort = {
     })),
 };
 
-function searchFields(schema, maximum = schema.limit.maximum) {
+function searchFields(schema) {
     return [
-        {
-            name: 'limit',
-            label: 'Return First N',
-            type: 'integer',
-            required: true,
-            default: schema.limit.default,
-            validate: { min: schema.limit.minimum, max: maximum },
-        },
         {
             name: 'cursor',
             label: 'Cursor',
@@ -219,6 +244,15 @@ function searchFields(schema, maximum = schema.limit.maximum) {
             advanced: true,
             validate: textValidation(schema.cursor),
             help: 'Use a Shoplist cursor from a previous search with the same inputs.',
+        },
+        {
+            name: 'limit',
+            label: 'Limit',
+            type: 'integer',
+            required: true,
+            default: schema.limit.default,
+            validate: { min: schema.limit.minimum, max: Math.min(3200, schema.limit.maximum * 50) },
+            help: 'Maximum number of results to return across all pages.',
         },
     ];
 }
@@ -258,7 +292,7 @@ function saveModule(key, mappableParams, request) {
     const files = modules[key].codeFiles;
     save(files.staticParams, []);
     save(files.mappableParams, mappableParams);
-    save(files.communication, request);
+    requests.set(key, request);
 }
 
 const storeOptions = { filters: mergedStoreFilters, sort: '{{parameters.sort}}' };
@@ -290,17 +324,17 @@ const idempotencyKey = {
 };
 saveModule(
     'searchStores',
-    [...storeFilterFields, sort, ...searchFields(storeSearch, 3200), include, idempotencyKey],
+    [...storeFilterFields, sort, advancedFilters, include, idempotencyKey, ...searchFields(storeSearch)],
     searchRequest(
-        '/v1/stores/search',
+        '/stores/search',
         storeSearch,
         { ...storeOptions, include: '{{parameters.include}}' },
         optionalSearchKey("ifempty(parameters.cursor, '')"),
         optionalSearchKey('body.next_cursor'),
     ),
 );
-saveModule('countStores', storeFilterFields, {
-    url: '/v1/stores/count',
+saveModule('countStores', [...storeFilterFields, advancedFilters], {
+    url: '/stores/count',
     method: 'POST',
     type: 'json',
     body: { filters: mergedStoreFilters },
@@ -321,12 +355,41 @@ saveModule(
         },
         ...storeFilterFields,
         sort,
+        advancedFilters,
+        include,
         ...searchFields(appStores),
     ],
-    searchRequest('/v1/apps/{{encodeURL(parameters.app)}}/stores', appStores, storeOptions, {
-        'Idempotency-Key': '{{uuid}}',
-    }),
+    searchRequest(
+        '/apps/{{encodeURL(parameters.app)}}/stores',
+        appStores,
+        { ...storeOptions, include: '{{parameters.include}}' },
+        {
+            'Idempotency-Key': '{{uuid}}',
+        },
+    ),
 );
+
+requests.set('getStore', {
+    url: '/stores/{{encodeURL(parameters.store)}}',
+    encodeUrl: false,
+    method: 'GET',
+    qs: { include: "{{if(length(parameters.include) > 0, join(parameters.include, ','), undefined)}}" },
+    response: {},
+});
+requests.set('getApp', {
+    url: '/apps/{{encodeURL(parameters.app)}}',
+    encodeUrl: false,
+    method: 'GET',
+    response: {},
+});
+requests.set('enrichDomains', {
+    url: '/stores/enrich',
+    method: 'POST',
+    type: 'json',
+    headers: { 'Idempotency-Key': '{{ifempty(parameters.idempotencyKey, undefined)}}' },
+    body: { domains: '{{parameters.domains}}', include: '{{parameters.include}}' },
+    response: {},
+});
 
 const contactsPath = '/v1/contacts/search';
 const contacts = postSchema(contactsPath);
@@ -341,7 +404,7 @@ saveModule(
         })),
         ...searchFields(contacts),
     ],
-    searchRequest(contactsPath, contacts, {
+    searchRequest(apiPath(contactsPath), contacts, {
         filters: Object.fromEntries(
             Object.keys(contactFields).map((name) => [
                 name,
@@ -371,7 +434,7 @@ saveModule(
         },
     ],
     {
-        url: revealPath,
+        url: apiPath(revealPath),
         method: 'POST',
         type: 'json',
         headers: {
@@ -385,6 +448,74 @@ saveModule(
         response: { output: '{{body}}' },
     },
 );
+
+const universal = modules.makeApiCall.codeFiles;
+const pairField = (name, label, entryLabel, help) => ({
+    name,
+    label,
+    help,
+    type: 'array',
+    labels: { add: `Add ${entryLabel}` },
+    spec: {
+        type: 'collection',
+        label: entryLabel,
+        spec: [
+            { name: 'key', label: 'Name', type: 'text', required: true },
+            { name: 'value', label: 'Value', type: 'text', required: true },
+        ],
+    },
+});
+saveModule(
+    'makeApiCall',
+    [
+        {
+            name: 'url',
+            label: 'URL',
+            type: 'text',
+            required: true,
+            validate: { max: 500 },
+            help: `Enter a path relative to \`${partnerOAuth.resource}\`, for example \`/taxonomy\`. Add query parameters below.`,
+        },
+        {
+            name: 'method',
+            label: 'Method',
+            type: 'select',
+            required: true,
+            default: 'GET',
+            options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value })),
+        },
+        pairField('headers', 'Headers', 'header', 'The connection supplies the Authorization header.'),
+        pairField('qs', 'Query parameters', 'parameter', 'Enter names and values without URL encoding.'),
+        {
+            name: 'body',
+            label: 'Body',
+            type: 'json',
+            help: 'Enter JSON or map JSON text from **JSON > Create JSON** for requests that need a body.',
+        },
+    ],
+    {
+        temp: { request: '{{shoplistApiRequest(parameters.url, parameters.headers)}}' },
+        url: '{{temp.request.path}}',
+        method: '{{parameters.method}}',
+        encodeUrl: false,
+        headers: { '{{...}}': '{{temp.request.headers}}' },
+        qs: { '{{...}}': "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}" },
+        type: 'json',
+        body: '{{parameters.body}}',
+        response: { output: { statusCode: '{{statusCode}}', headers: '{{headers}}', body: '{{body}}' } },
+        log: { sanitize: ['request.headers', 'request.qs', 'request.body', 'response.headers.set-cookie'] },
+    },
+);
+save(universal.interface, [
+    { name: 'statusCode', label: 'Status code', type: 'integer' },
+    { name: 'headers', label: 'Headers', type: 'collection' },
+    { name: 'body', label: 'Body', type: 'any' },
+]);
+save(universal.samples, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: openapi.paths['/v1/taxonomy'].get.responses['200'].content['application/json'].example,
+});
 
 function field(schema) {
     const alternatives = schema.anyOf ?? schema.oneOf;
@@ -425,13 +556,35 @@ function fields(properties) {
     return Object.entries(properties).map(([name, schema]) => ({ name, ...field(schema) }));
 }
 
-for (const module of Object.values(manifest.components.module)) {
-    const request = JSON.parse(readFileSync(new URL(module.codeFiles.communication, appRoot), 'utf8'));
-    const path = request.url.replace(/{{encodeURL\(parameters\.(\w+)\)}}/g, '{$1}');
-    const response =
-        openapi.paths[path][request.method.toLowerCase()].responses['200'].content['application/json'].schema;
-    const output = module.moduleType === 'search' ? response.properties.data.items : response;
-    save(module.codeFiles.interface, fields(output.properties));
+function datePaths(schema, path = '') {
+    if (schema.format === 'date-time') return [path];
+    return [
+        ...Object.entries(schema.properties ?? {}).flatMap(([name, value]) =>
+            datePaths(value, path ? `${path}.${name}` : name),
+        ),
+        ...(schema.items ? datePaths(schema.items, `${path}.*`) : []),
+        ...(schema.anyOf ?? schema.oneOf ?? []).flatMap((value) => datePaths(value, path)),
+    ];
+}
+
+for (const [key, module] of Object.entries(modules)) {
+    const request = requests.get(key);
+    if (module.moduleType !== 'universal') {
+        const path = apiVersionPath + request.url.replace(/{{encodeURL\(parameters\.(\w+)\)}}/g, '{$1}');
+        const operation = openapi.paths[path][request.method.toLowerCase()];
+        const { schema: response, example } = operation.responses['200'].content['application/json'];
+        const source = module.moduleType === 'search' ? 'item' : 'body';
+        const output = source === 'item' ? response.properties.data.items : response;
+        const dates = [...new Set(datePaths(output))];
+        request.response.output = dates.length
+            ? `{{parseShoplistDates(${source}, '${dates.join(',')}')}}`
+            : `{{${source}}}`;
+        save(module.codeFiles.interface, fields(output.properties));
+        save(module.codeFiles.samples, source === 'item' ? example.data[0] : example);
+        const scopes = operation.security.find(({ partnerOAuth: allowed }) => allowed).partnerOAuth;
+        save(module.codeFiles.scope, scopes);
+    }
+    save(module.codeFiles.communication, request);
 }
 
 if (check) process.stdout.write('Make JSON matches the shared OAuth settings and OpenAPI output schemas.\n');

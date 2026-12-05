@@ -27,6 +27,10 @@ export default [
         plugins: { '@typescript-eslint': tsEslint.plugin },
     },
     {
+        files: ['connectors/make/functions/**/*.js'],
+        languageOptions: { sourceType: 'script', parserOptions: { project: false } },
+    },
+    {
         files: ['**/test/**/*.ts', '**/scripts/**/*.ts', 'vitest.config.ts'],
         rules: {
             'import-x/no-extraneous-dependencies': [

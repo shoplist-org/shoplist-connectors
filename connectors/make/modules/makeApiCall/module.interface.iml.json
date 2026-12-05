@@ -1,0 +1,17 @@
+[
+    {
+        "name": "statusCode",
+        "label": "Status code",
+        "type": "integer"
+    },
+    {
+        "name": "headers",
+        "label": "Headers",
+        "type": "collection"
+    },
+    {
+        "name": "body",
+        "label": "Body",
+        "type": "any"
+    }
+]

@@ -1,8 +1,8 @@
 {
-    "url": "/v1/taxonomy",
+    "url": "/taxonomy",
     "method": "GET",
     "response": {
-        "limit": 500,
+        "limit": "{{min(500, max(1, parseNumber(toString(ifempty(parameters.limit, 500)))))}}",
         "iterate": "{{body.data.categories}}",
         "output": {
             "label": "{{item.label}}",

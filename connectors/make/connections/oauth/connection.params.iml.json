@@ -12,5 +12,20 @@
         "label": "Shoplist Client Secret",
         "required": true,
         "editable": true
+    },
+    {
+        "name": "additionalScopes",
+        "type": "select",
+        "label": "Additional scopes",
+        "multiple": true,
+        "editable": true,
+        "advanced": true,
+        "options": [
+            {
+                "value": "usage:read",
+                "label": "usage:read"
+            }
+        ],
+        "help": "For **Make an API Call**, select the extra scopes your Shoplist partner client allows."
     }
 ]

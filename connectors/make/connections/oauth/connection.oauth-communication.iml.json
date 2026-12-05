@@ -9,8 +9,8 @@
             "resource": "https://api.shoplist.co/v1",
             "response_type": "code",
             "redirect_uri": "{{oauth.makeRedirectUri}}",
-            "scope": "{{join(oauth.scope, ' ')}}",
-            "code_challenge": "{{base64url(sha256(temp.code_verifier, 'base64'))}}",
+            "scope": "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
+            "code_challenge": "{{shoplistBase64Url(sha256(temp.code_verifier, 'base64'))}}",
             "code_challenge_method": "S256"
         },
         "response": {
@@ -19,7 +19,7 @@
             }
         },
         "log": {
-            "sanitize": ["response.qs.code"]
+            "sanitize": ["request.qs.state", "response.qs.code", "response.qs.state"]
         }
     },
     "token": {

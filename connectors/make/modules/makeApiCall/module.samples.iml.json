@@ -1,0 +1,25 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "content-type": "application/json"
+    },
+    "body": {
+        "data": {
+            "countries": [
+                {
+                    "value": "US",
+                    "label": "United States",
+                    "stores": 42
+                }
+            ],
+            "categories": [],
+            "traffic_tiers": [],
+            "themes": [],
+            "currencies": [],
+            "ships_to": [],
+            "accepted_cards": [],
+            "product_ranges": [],
+            "generated_at": "2026-12-01T12:00:00Z"
+        }
+    }
+}
