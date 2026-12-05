@@ -245,7 +245,7 @@ function loadProject(directory: string, live = false) {
             `module ${item.local} needs a supported type and description.`,
         );
     }
-    // The app icon is the Shoplist bag mark from the web app (apps/web/app/icon0.svg in keat), white on transparent.
+    // The app icon is the Shoplist trend bag (brain other/assets/shoplist-1600x1600.png), white on transparent.
     const iconPath = join(root, 'assets', 'icon.png');
     check(realpathSync(iconPath) === iconPath, 'Make app icon must be a regular project file at assets/icon.png.');
     const icon = new Uint8Array(readFileSync(iconPath));
