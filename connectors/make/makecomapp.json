@@ -183,5 +183,71 @@
         },
         "webhook": {}
     },
-    "origins": []
+    "origins": [
+        {
+            "appId": "shoplist-7utxuy",
+            "appVersion": 1,
+            "baseUrl": "https://us2.make.com/api",
+            "apikeyFile": ".secrets/make-api-key",
+            "idMapping": {
+                "connection": [
+                    {
+                        "local": "oauth",
+                        "remote": "shoplist-7utxuy"
+                    },
+                    {
+                        "local": "apiKey",
+                        "remote": "shoplist-7utxuy2"
+                    }
+                ],
+                "endpoint": [],
+                "function": [],
+                "module": [
+                    {
+                        "local": "searchStores",
+                        "remote": "searchStores"
+                    },
+                    {
+                        "local": "getStore",
+                        "remote": "getStore"
+                    },
+                    {
+                        "local": "enrichDomains",
+                        "remote": "enrichDomains"
+                    },
+                    {
+                        "local": "countStores",
+                        "remote": "countStores"
+                    },
+                    {
+                        "local": "getApp",
+                        "remote": "getApp"
+                    },
+                    {
+                        "local": "findContacts",
+                        "remote": "findContacts"
+                    },
+                    {
+                        "local": "revealContacts",
+                        "remote": "revealContacts"
+                    },
+                    {
+                        "local": "findAppStores",
+                        "remote": "findAppStores"
+                    },
+                    {
+                        "local": "makeApiCall",
+                        "remote": "makeApiCall"
+                    }
+                ],
+                "rpc": [
+                    {
+                        "local": "listCategories",
+                        "remote": "listCategories"
+                    }
+                ],
+                "webhook": []
+            }
+        }
+    ]
 }
