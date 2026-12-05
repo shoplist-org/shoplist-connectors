@@ -115,7 +115,9 @@ describe('Make Custom App', () => {
     });
 
     it('exposes eight named operations and one universal module with both connection choices', () => {
-        expect(manifest.origins).toEqual([]);
+        expect(manifest.origins).toHaveLength(1);
+        expect(manifest.origins[0]).toMatchObject({ appId: 'shoplist-7utxuy', appVersion: 1, baseUrl: 'https://us2.make.com/api' });
+        expect(JSON.stringify(manifest.origins)).not.toMatch(/apiKey"\s*:|token/i);
         expect(Object.keys(modules).sort()).toEqual([...Object.keys(operationIds), 'makeApiCall'].sort());
         expect(connection.oauth.connectionType).toBe('oauth');
         expect(connection.apiKey.connectionType).toBe('basic');

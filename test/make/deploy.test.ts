@@ -20,6 +20,9 @@ function fixture() {
     for (const name of [manifestFile, 'app', 'connections', 'rpcs', 'modules']) {
         cpSync(join(source, name), join(directory, name), { recursive: true });
     }
+    // Fixtures start from a fresh Make app, so drop the repo's recorded upload mapping.
+    const manifestPath = join(directory, manifestFile);
+    writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), origins: [] }, null, 4));
     return directory;
 }
 
