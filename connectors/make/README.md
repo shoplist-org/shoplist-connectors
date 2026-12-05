@@ -50,4 +50,4 @@ A failed create stops the deploy and leaves a mapping with `remote: null`. Inspe
 
 ## App icon
 
-`assets/icon.png` is the Shoplist bag mark (white on transparent, 512 by 512) from keat `apps/web/app/icon0.svg`. Make shows it on the app's black theme color. `pnpm deploy:make --live` uploads it on every run.
+`assets/icon.png` is the Shoplist trend bag (white on transparent, 512 by 512) from the brand master `other/assets/shoplist-1600x1600.png` in the brain repo. Make shows it on the app's black theme color. `pnpm deploy:make --live` uploads it on every run.

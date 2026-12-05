@@ -25,9 +25,11 @@ const tarballConfig = [
 
 const cwd = mkdtempSync(join(tmpdir(), 'shoplist-n8n-scan-'));
 try {
-    const [pack] = JSON.parse(
+    const packed = JSON.parse(
         execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd], { encoding: 'utf8' }),
     );
+    // npm 10 prints an array of packs; npm 11 prints an object keyed by package name.
+    const [pack] = Array.isArray(packed) ? packed : Object.values(packed);
     const files = pack.files.map(({ path }) => path);
     console.log(`Packed ${pack.id}\n${files.join('\n')}`);
     const jsFiles = files.filter((path) => path.endsWith('.js'));
