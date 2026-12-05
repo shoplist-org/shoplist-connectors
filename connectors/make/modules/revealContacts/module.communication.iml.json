@@ -1,0 +1,15 @@
+{
+    "url": "/v1/contacts/reveal",
+    "method": "POST",
+    "type": "json",
+    "headers": {
+        "Idempotency-Key": "{{sha256(createJSON(sort(parameters.contact_ids, 'asc')) + ':' + ifempty(parameters.max_credits, 0), 'hex')}}"
+    },
+    "body": {
+        "contact_ids": "{{parameters.contact_ids}}",
+        "max_credits": "{{ifempty(parameters.max_credits, 0)}}"
+    },
+    "response": {
+        "output": "{{body}}"
+    }
+}

@@ -1,6 +1,6 @@
 # Shoplist connectors
 
-Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The n8n node, the Zapier integration and the Make custom app support searching stores, getting a store, enriching domains, counting stores, and getting an app.
+Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The n8n node, the Zapier integration and the Make custom app support finding Shopify stores, apps, and contacts, enriching domains, counting stores, and finding stores that use a specific app.
 
 - `packages/client` provides the shared TypeScript client, the versioned OpenAPI snapshot, and partner OAuth constants.
 - `connectors/n8n` contains the Shoplist node and its API key credential.
@@ -36,19 +36,15 @@ The client reads `Retry-After` on HTTP 429 and 503 and retries up to twice when 
 
 ## Use the n8n node
 
-Create a **Shoplist API** credential with an API key from your Shoplist workspace. Store actions require `stores:read` and Get App requires `apps:read`. The credential test calls `GET /v1/me`.
-
-Search and Count accept the API's filter object as JSON, such as `{"countries":["US"]}`. Search returns `data`, `has_more`, and `next_cursor` in one output item. For one page, set **Limit** to 1–100. To follow pages, turn on **Return All** and set **Result Limit**. You can resume from `next_cursor` with the same filters and sort. Enrich Domains takes up to 100 domains or storefront URLs separated by commas or newlines and keeps a result for each input.
+See the [n8n action list and credential setup](connectors/n8n/README.md). The credential test calls `GET /v1/me`.
 
 ## Zapier
 
-**Find Stores** and **Count Stores** accept the same JSON filters as n8n. **Find Stores** returns the first 1–100 matches in the selected sort order, with 25 as the default. In Zapier, choose **Return all results as line items** to use every returned match. Set **Successful if no search results are found?** to true to continue on a miss without creating a record. [Zapier search settings](https://help.zapier.com/hc/en-us/articles/8496241402253-Search-for-existing-data-in-Zap-workflows)
-
-**Find Store** accepts a domain or Shoplist store ID. **Find App** accepts a handle or Shoplist app ID. **Enrich Domains** returns one row per input, including misses, for up to 100 domains or storefront URLs separated by commas or newlines.
+See the [Zapier action list and search settings](connectors/zapier/README.md).
 
 The integration uses Shoplist partner OAuth with PKCE and labels the connection with the team name from `GET /v1/me`. For a separately approved setup, configure `CLIENT_ID` and `CLIENT_SECRET` in Zapier. The redirect URI follows `https://zapier.com/dashboard/auth/oauth/return/App{ZAPIER_APP_ID}CLIAPI/`. Copy the exact URI from the registered integration's Authentication settings when creating the Shoplist partner client. [Zapier OAuth setup](https://docs.zapier.com/integrations/build/oauth#oauth-redirect-url)
 
-`pnpm validate:zapier` bundles the shared client, then runs `zapier-platform validate --without-style` locally. The mocked tests cover the OAuth request templates, the refresh signal and token exchange, and all five actions.
+`pnpm validate:zapier` bundles the shared client, then runs `zapier-platform validate --without-style` locally. The mocked tests cover the OAuth request templates, the refresh signal and token exchange, and the connector actions.
 
 After the workspace install and validation, run `pnpm --filter shoplist-zapier build` to create `connectors/zapier/build/build.zip` and `connectors/zapier/build/source.zip` for an approved upload. The workspace root supplies the private client to esbuild. Zapier's temporary install uses the app's standalone manifest and inherits the workspace's minimum release age. The build script skips Zapier's remote style check and runs the CLI's archive test.
 
@@ -58,11 +54,11 @@ For a separately approved setup, create an empty private **Shoplist** custom app
 
 In the scenario, choose **Shoplist OAuth 2.0** and enter the Shoplist partner client ID and secret in the connection form. Register `https://www.make.com/oauth/cb/app` as the partner client's redirect URI. Alternatively, choose **Shoplist API Key** and enter a workspace key with `stores:read` for store modules and `apps:read` for app lookups. Both connections validate against `GET /v1/me`. [Make's OAuth connection documentation](https://developers.make.com/custom-apps-documentation/app-components/connections/oauth2)
 
-Search and Count accept a JSON filter object such as `{"countries":["US"]}`. Search follows Shoplist cursors and emits one bundle per store up to **Limit**. **Starting Cursor** accepts a cursor from a Shoplist search with the same filters and sort. Enrich Domains accepts 1–100 domains or storefront URLs as an array and returns one result per input. To retry Search or Enrich with the same inputs, reuse the optional **Idempotency Key**. Search derives a distinct key for each page.
+See the [Make module list and filter settings](connectors/make/README.md). For Find Stores and Enrich Domains, you can reuse the optional **Idempotency Key** when retrying with the same inputs. Find Stores derives a distinct key for each page.
 
 ## Production smoke check
 
-`pnpm smoke` skips if `SHOPLIST_API_KEY` is unset. With an authorized test key it makes one production request per action. The order is search, get store, enrich, count, and get app. It prints only HTTP status, count, and request ID. It exits nonzero if an action fails.
+`pnpm smoke` skips if `SHOPLIST_API_KEY` is unset. With an authorized test key it makes five production requests. The order is search, get store, enrich, count, and get app. It prints only HTTP status, count, and request ID. It exits nonzero if an action fails.
 
 ## Release
 

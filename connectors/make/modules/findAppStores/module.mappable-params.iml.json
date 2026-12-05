@@ -1,0 +1,135 @@
+[
+    {
+        "name": "app",
+        "label": "App",
+        "type": "text",
+        "required": true,
+        "help": "Shoplist app ID or Shopify App Store handle."
+    },
+    {
+        "name": "countries",
+        "label": "Countries",
+        "help": "Two-letter country codes, such as US or GB.",
+        "type": "array",
+        "validate": {
+            "maxItems": 250
+        },
+        "spec": {
+            "type": "text",
+            "label": "Value",
+            "required": true,
+            "validate": {
+                "pattern": "^[A-Za-z]{2}$"
+            }
+        }
+    },
+    {
+        "name": "categories",
+        "label": "Categories",
+        "help": "Shoplist category IDs.",
+        "type": "select",
+        "multiple": true,
+        "options": "rpc://listCategories",
+        "validate": {
+            "maxItems": 250
+        }
+    },
+    {
+        "name": "apps_any",
+        "label": "Apps",
+        "help": "Shoplist app IDs. A store must use at least one.",
+        "type": "array",
+        "validate": {
+            "maxItems": 20
+        },
+        "spec": {
+            "type": "text",
+            "label": "Value",
+            "required": true,
+            "validate": {
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+        }
+    },
+    {
+        "name": "traffic_tiers",
+        "label": "Traffic Tiers",
+        "help": "Shoplist traffic tier labels.",
+        "type": "array",
+        "validate": {
+            "maxItems": 250
+        },
+        "spec": {
+            "type": "text",
+            "label": "Value",
+            "required": true,
+            "validate": {
+                "min": 1,
+                "max": 40
+            }
+        }
+    },
+    {
+        "name": "shopify_plus_only",
+        "label": "Shopify Plus Only",
+        "type": "boolean"
+    },
+    {
+        "name": "require_email",
+        "label": "Has a Public Email",
+        "type": "boolean"
+    },
+    {
+        "name": "require_phone",
+        "label": "Has a Public Phone",
+        "type": "boolean"
+    },
+    {
+        "name": "filters",
+        "label": "Advanced Filters (JSON)",
+        "type": "json",
+        "advanced": true,
+        "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."
+    },
+    {
+        "name": "sort",
+        "label": "Sort",
+        "type": "select",
+        "default": "top",
+        "options": [
+            {
+                "value": "top",
+                "label": "Top"
+            },
+            {
+                "value": "newest",
+                "label": "Newest"
+            },
+            {
+                "value": "id",
+                "label": "Stable Store ID"
+            }
+        ]
+    },
+    {
+        "name": "limit",
+        "label": "Return First N",
+        "type": "integer",
+        "required": true,
+        "default": 25,
+        "validate": {
+            "min": 1,
+            "max": 100
+        }
+    },
+    {
+        "name": "cursor",
+        "label": "Cursor",
+        "type": "text",
+        "advanced": true,
+        "validate": {
+            "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "help": "Use a Shoplist cursor from a previous search with the same inputs."
+    }
+]

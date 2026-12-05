@@ -1,6 +1,23 @@
+import {
+    actionDescriptions,
+    advancedFiltersHelp,
+    appStoresLimit,
+    contactFields,
+    contactSearchLimit,
+    creditLimitHelp,
+    storeBooleanFields,
+    storeListFields,
+} from '@shoplist/api-client';
 import type { INodeProperties } from 'n8n-workflow';
 
 const searchOnly = { show: { resource: ['store'], operation: ['search'] } };
+const storeSearches = { show: { resource: ['store'], operation: ['search', 'appStores'] } };
+const storeFilters = { show: { resource: ['store'], operation: ['search', 'count', 'appStores'] } };
+const contactSearch = { show: { resource: ['contact'], operation: ['search'] } };
+const contactReveal = { show: { resource: ['contact'], operation: ['reveal'] } };
+const appSearch = { show: { resource: ['store'], operation: ['appStores'] } };
+const listInput = { multipleValues: true, multipleValueButtonText: 'Add Value' };
+const cursorDescription = 'The next_cursor from an earlier search with the same inputs';
 
 export const properties: INodeProperties[] = [
     {
@@ -10,6 +27,7 @@ export const properties: INodeProperties[] = [
         noDataExpression: true,
         options: [
             { name: 'App', value: 'app' },
+            { name: 'Contact', value: 'contact' },
             { name: 'Store', value: 'store' },
         ],
         default: 'store',
@@ -21,10 +39,26 @@ export const properties: INodeProperties[] = [
         noDataExpression: true,
         displayOptions: { show: { resource: ['store'] } },
         options: [
-            { name: 'Count', value: 'count', action: 'Count stores' },
-            { name: 'Enrich Domains', value: 'enrich', action: 'Enrich domains' },
-            { name: 'Get', value: 'get', action: 'Get a store' },
-            { name: 'Search', value: 'search', action: 'Search stores' },
+            {
+                name: 'Count Stores',
+                value: 'count',
+                action: 'Count stores',
+                description: actionDescriptions.countStores,
+            },
+            {
+                name: 'Enrich Domains',
+                value: 'enrich',
+                action: 'Enrich domains',
+                description: actionDescriptions.enrichDomains,
+            },
+            { name: 'Find Store', value: 'get', action: 'Find store', description: actionDescriptions.findStore },
+            { name: 'Find Stores', value: 'search', action: 'Find stores', description: actionDescriptions.findStores },
+            {
+                name: 'Find Stores Using App',
+                value: 'appStores',
+                action: 'Find stores using app',
+                description: actionDescriptions.findAppStores,
+            },
         ],
         default: 'search',
     },
@@ -34,16 +68,72 @@ export const properties: INodeProperties[] = [
         type: 'options',
         noDataExpression: true,
         displayOptions: { show: { resource: ['app'] } },
-        options: [{ name: 'Get', value: 'get', action: 'Get an app' }],
+        options: [{ name: 'Find App', value: 'get', action: 'Find app', description: actionDescriptions.findApp }],
         default: 'get',
     },
     {
-        displayName: 'Filters',
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { resource: ['contact'] } },
+        options: [
+            {
+                name: 'Find Contacts',
+                value: 'search',
+                action: 'Find contacts',
+                description: actionDescriptions.findContacts,
+            },
+            {
+                name: 'Reveal Contacts',
+                value: 'reveal',
+                action: 'Reveal contacts',
+                description: actionDescriptions.revealContacts,
+            },
+        ],
+        default: 'search',
+    },
+    {
+        displayName: 'App',
+        name: 'app',
+        type: 'string',
+        default: '',
+        required: true,
+        displayOptions: appSearch,
+        description: 'Shoplist app ID or Shopify App Store handle',
+    },
+    {
+        displayName: 'Store Filters',
+        name: 'storeFilters',
+        type: 'collection',
+        placeholder: 'Add Filter',
+        default: {},
+        displayOptions: storeFilters,
+        options: [
+            ...Object.entries(storeListFields).map(([name, { label, help }]): INodeProperties => ({
+                displayName: label,
+                name,
+                description: help,
+                ...(name === 'categories'
+                    ? { type: 'multiOptions', typeOptions: { loadOptionsMethod: 'listCategories' } }
+                    : { type: 'string', typeOptions: listInput }),
+                default: [],
+            })),
+            ...Object.entries(storeBooleanFields).map(([name, displayName]): INodeProperties => ({
+                displayName,
+                name,
+                type: 'boolean',
+                default: false,
+            })),
+        ].sort((first, second) => first.displayName.localeCompare(second.displayName)),
+    },
+    {
+        displayName: 'Advanced Filters (JSON)',
         name: 'filters',
         type: 'json',
         default: '{}',
-        displayOptions: { show: { resource: ['store'], operation: ['search', 'count'] } },
-        description: 'Shoplist store filters as a JSON object, e.g. {"countries":["US"]}',
+        displayOptions: storeFilters,
+        description: advancedFiltersHelp,
     },
     {
         displayName: 'Sort',
@@ -55,15 +145,15 @@ export const properties: INodeProperties[] = [
             { name: 'Top', value: 'top' },
         ],
         default: 'top',
-        displayOptions: searchOnly,
+        displayOptions: storeSearches,
     },
     {
         displayName: 'Cursor',
         name: 'cursor',
         type: 'string',
         default: '',
-        displayOptions: searchOnly,
-        description: 'The next_cursor from an earlier search with the same filters and sort',
+        displayOptions: storeSearches,
+        description: cursorDescription,
     },
     {
         displayName: 'Return All',
@@ -74,7 +164,7 @@ export const properties: INodeProperties[] = [
         description: 'Whether to return all results or only up to a given limit',
     },
     {
-        displayName: 'Limit',
+        displayName: 'Return First N',
         name: 'limit',
         type: 'number',
         typeOptions: { minValue: 1, maxValue: 100 },
@@ -116,5 +206,52 @@ export const properties: INodeProperties[] = [
         default: '',
         required: true,
         displayOptions: { show: { resource: ['app'], operation: ['get'] } },
+    },
+    ...Object.entries(contactFields).map(([name, displayName]): INodeProperties => ({
+        displayName,
+        name,
+        type: 'string',
+        default: '',
+        displayOptions: contactSearch,
+    })),
+    {
+        displayName: 'Cursor',
+        name: 'cursor',
+        type: 'string',
+        default: '',
+        displayOptions: contactSearch,
+        description: cursorDescription,
+    },
+    ...[
+        { displayOptions: contactSearch, ...contactSearchLimit },
+        { displayOptions: appSearch, ...appStoresLimit },
+    ].map(({ displayOptions, default: defaultValue, max }): INodeProperties => ({
+        displayName: 'Return First N',
+        name: 'returnFirstN',
+        type: 'number',
+        typeOptions: { minValue: 1, maxValue: max },
+        default: defaultValue,
+        displayOptions,
+        description: 'Max number of results to return',
+    })),
+    {
+        displayName: 'Contact IDs',
+        name: 'contact_ids',
+        type: 'string',
+        typeOptions: { multipleValues: true, multipleValueButtonText: 'Add Contact ID' },
+        default: [],
+        required: true,
+        displayOptions: contactReveal,
+        description: 'Enter 1 to 10 distinct contact IDs',
+    },
+    {
+        displayName: 'Credit Limit',
+        name: 'max_credits',
+        type: 'number',
+        typeOptions: { minValue: 0, maxValue: Number.MAX_SAFE_INTEGER, numberPrecision: 0 },
+        default: 0,
+        required: true,
+        displayOptions: contactReveal,
+        description: creditLimitHelp,
     },
 ];

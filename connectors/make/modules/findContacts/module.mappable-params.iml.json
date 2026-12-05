@@ -1,0 +1,59 @@
+[
+    {
+        "name": "query",
+        "label": "Search Text",
+        "type": "text",
+        "validate": {
+            "min": 1,
+            "max": 120
+        }
+    },
+    {
+        "name": "title",
+        "label": "Job Title",
+        "type": "text",
+        "validate": {
+            "min": 1,
+            "max": 120
+        }
+    },
+    {
+        "name": "seniority",
+        "label": "Seniority",
+        "type": "text",
+        "validate": {
+            "min": 1,
+            "max": 80
+        }
+    },
+    {
+        "name": "store_domain",
+        "label": "Store Domain",
+        "type": "text",
+        "validate": {
+            "min": 1,
+            "max": 253
+        }
+    },
+    {
+        "name": "limit",
+        "label": "Return First N",
+        "type": "integer",
+        "required": true,
+        "default": 20,
+        "validate": {
+            "min": 1,
+            "max": 50
+        }
+    },
+    {
+        "name": "cursor",
+        "label": "Cursor",
+        "type": "text",
+        "advanced": true,
+        "validate": {
+            "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "help": "Use a Shoplist cursor from a previous search with the same inputs."
+    }
+]
