@@ -12,6 +12,7 @@
                 "label": "Shoplist OAuth 2.0",
                 "connectionType": "oauth",
                 "codeFiles": {
+                    "common": ".secrets/oauth-common.json",
                     "params": "connections/oauth/connection.params.iml.json",
                     "communication": "connections/oauth/connection.oauth-communication.iml.json",
                     "defaultScope": "connections/oauth/connection.default-scope.iml.json",

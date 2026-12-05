@@ -5,10 +5,10 @@
             "code_verifier": "{{uuid}}{{uuid}}"
         },
         "qs": {
-            "client_id": "{{parameters.clientId}}",
+            "client_id": "{{ifempty(parameters.clientId, common.clientId)}}",
             "resource": "https://api.shoplist.co/v1",
             "response_type": "code",
-            "redirect_uri": "{{oauth.makeRedirectUri}}",
+            "redirect_uri": "{{oauth.localRedirectUri}}",
             "scope": "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
             "code_challenge": "{{replace(replace(replace(sha256(temp.code_verifier, 'base64'), \"/[+]/g\", '-'), \"/[/]/g\", '_'), \"/=+$/\", '')}}",
             "code_challenge_method": "S256"
@@ -19,7 +19,7 @@
             }
         },
         "log": {
-            "sanitize": ["request.qs.state", "response.qs.code", "response.qs.state"]
+            "sanitize": ["request.qs.client_id", "request.qs.state", "response.qs.code", "response.qs.state"]
         }
     },
     "token": {
@@ -29,12 +29,12 @@
         "followRedirects": false,
         "followAllRedirects": false,
         "body": {
-            "client_id": "{{parameters.clientId}}",
-            "client_secret": "{{parameters.clientSecret}}",
+            "client_id": "{{ifempty(parameters.clientId, common.clientId)}}",
+            "client_secret": "{{ifempty(parameters.clientSecret, common.clientSecret)}}",
             "resource": "https://api.shoplist.co/v1",
             "code": "{{temp.code}}",
             "grant_type": "authorization_code",
-            "redirect_uri": "{{oauth.makeRedirectUri}}",
+            "redirect_uri": "{{oauth.localRedirectUri}}",
             "code_verifier": "{{temp.code_verifier}}"
         },
         "response": {
@@ -49,6 +49,7 @@
         },
         "log": {
             "sanitize": [
+                "request.body.client_id",
                 "request.body.client_secret",
                 "request.body.code",
                 "request.body.code_verifier",
@@ -65,8 +66,8 @@
         "followRedirects": false,
         "followAllRedirects": false,
         "body": {
-            "client_id": "{{parameters.clientId}}",
-            "client_secret": "{{parameters.clientSecret}}",
+            "client_id": "{{ifempty(parameters.clientId, common.clientId)}}",
+            "client_secret": "{{ifempty(parameters.clientSecret, common.clientSecret)}}",
             "resource": "https://api.shoplist.co/v1",
             "grant_type": "refresh_token",
             "refresh_token": "{{data.refreshToken}}"
@@ -83,6 +84,7 @@
         },
         "log": {
             "sanitize": [
+                "request.body.client_id",
                 "request.body.client_secret",
                 "request.body.refresh_token",
                 "response.body.access_token",

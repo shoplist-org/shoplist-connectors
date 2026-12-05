@@ -7,6 +7,7 @@ import {
     realpathSync,
     renameSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
@@ -55,6 +56,7 @@ const rpcSections = { params: 'parameters', communication: 'api' } as const sati
 const functionSections = { code: 'code', test: 'test' } as const;
 const safeName = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const makeHostname = /^[a-z0-9-]+\.make\.(?:com|celonis\.com)$/;
+const oauthCommonFile = '.secrets/oauth-common.json';
 const kinds = ['function', 'connection', 'rpc', 'module'] as const;
 type Kind = (typeof kinds)[number];
 type Files = Record<string, string | null>;
@@ -125,7 +127,38 @@ async function readIfPresent<T>(read: () => Promise<T>): Promise<T | undefined> 
     }
 }
 
-function loadProject(directory: string) {
+function loadOAuthCommon(root: string): SDKAppCommon {
+    const path = join(root, oauthCommonFile);
+    const unreadable = `connection oauth/common file is missing or unreadable: ${oauthCommonFile}.`;
+    let source: string;
+    try {
+        check(realpathSync(path) === path && statSync(path).isFile(), unreadable);
+        source = readFileSync(path, 'utf8');
+    } catch {
+        throw new DeployFailure(unreadable);
+    }
+
+    const invalid = `connection oauth/common needs a JSON object with non-empty string clientId and clientSecret in ${oauthCommonFile}.`;
+    let common: SDKAppCommon | null;
+    try {
+        common = JSON.parse(source) as SDKAppCommon | null;
+    } catch {
+        throw new DeployFailure(invalid);
+    }
+    check(
+        common &&
+            typeof common === 'object' &&
+            !Array.isArray(common) &&
+            typeof common.clientId === 'string' &&
+            common.clientId.trim() &&
+            typeof common.clientSecret === 'string' &&
+            common.clientSecret.trim(),
+        invalid,
+    );
+    return common;
+}
+
+function loadProject(directory: string, live = false) {
     const root = realpathSync(directory);
     const manifestPath = join(root, 'makecomapp.json');
     check(realpathSync(manifestPath) === manifestPath, 'Make manifest must be a regular project file.');
@@ -147,6 +180,9 @@ function loadProject(directory: string) {
             if (file === null) return [];
             const name = Object.hasOwn(names, key) ? names[key] : undefined;
             check(name, `${owner} has an unsupported code section. Deploy it manually in Make Apps Editor.`);
+            if (owner === 'connection oauth' && name === 'common' && file === oauthCommonFile) {
+                return [{ name, source: '', common: live ? loadOAuthCommon(root) : undefined }];
+            }
             const path = realpathSync(join(root, file));
             const parts = relative(root, path).split(sep);
             check(
@@ -168,6 +204,12 @@ function loadProject(directory: string) {
         return Object.entries(manifest.components[kind]).flatMap(([local, definition]) => {
             if (definition === null) return [];
             check(safeName.test(local), `Invalid local ${kind} name.`);
+            if (kind === 'connection' && local === 'oauth') {
+                check(
+                    definition.codeFiles.common === oauthCommonFile,
+                    `connection oauth/common must point to ${oauthCommonFile}. Run pnpm generate:make.`,
+                );
+            }
             return [{ ...definition, local, sections: loadSections(definition.codeFiles, names, `${kind} ${local}`) }];
         });
     }
@@ -283,6 +325,33 @@ async function upload(
     });
     const mapping = originMapping(project.manifest, { app, version }, zone);
     const nameOf = new Map<string, string>();
+    let oauthCommonUnreadable = false;
+
+    async function readOAuthCommon(name: string) {
+        try {
+            const common: unknown = await connections.getCommon(name);
+            // The SDK returns an empty string for a successful response with no body.
+            return common == null || common === '' ? undefined : common;
+        } catch (error) {
+            if (status(error) !== 404) throw error;
+            return undefined;
+        }
+    }
+
+    async function uploadOAuthCommon(label: string, name: string, common: SDKAppCommon | undefined) {
+        let unreadable = false;
+        await step(label, async () => {
+            check(common, 'OAuth Common data was not loaded.');
+            if (isDeepStrictEqual(await readOAuthCommon(name), common)) return 'unchanged';
+            await connections.setCommon(name, common);
+            const saved = await readOAuthCommon(name);
+            unreadable = saved === undefined;
+            check(unreadable || isDeepStrictEqual(saved, common), 'Readback differs from the source.');
+            return 'updated';
+        });
+        if (unreadable) log(`${label} readback: set, not readable`);
+        return unreadable;
+    }
 
     function remoteBinding(local: string | null | undefined) {
         if (local == null) return local;
@@ -449,7 +518,9 @@ async function upload(
         nameOf.set(local, name);
         for (const { name: key, source, common } of sections) {
             const line = `connection ${local}/${key}`;
-            if (key === 'common') {
+            if (local === 'oauth' && key === 'common') {
+                oauthCommonUnreadable = await uploadOAuthCommon(line, name, common);
+            } else if (key === 'common') {
                 await section(
                     line,
                     common!,
@@ -554,6 +625,7 @@ async function upload(
             );
         }
     }
+    return oauthCommonUnreadable;
 }
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url));
@@ -630,13 +702,13 @@ export async function runDeploy(
         } catch {
             throw new DeployFailure('Could not lock the Make project. Check for another deployment or a stale lock.');
         }
-        const project = loadProject(directory);
+        const project = loadProject(directory, true);
         check(
             !project.plan.function.length || options['iml-enabled'],
             'Confirm custom IML function write access with Make, then rerun with --iml-enabled. The SDK cannot enable or confirm this access.',
         );
-        await upload(connect(key, zone), project, { app, version }, zone, artifacts, log);
-        log('Deployment verified.');
+        const oauthCommonUnreadable = await upload(connect(key, zone), project, { app, version }, zone, artifacts, log);
+        log(oauthCommonUnreadable ? 'Deployment completed with an unverified readback.' : 'Deployment verified.');
         return 0;
     } catch (error) {
         log(

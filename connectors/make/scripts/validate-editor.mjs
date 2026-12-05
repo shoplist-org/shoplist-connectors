@@ -46,9 +46,11 @@ validate('makecomapp.json', 'makecomapp.schema.json');
 for (const [block, file] of Object.entries(manifest.generalCodeFiles)) {
     if (file) validate(file, schemaForBlock[block]);
 }
-for (const components of Object.values(manifest.components)) {
+for (const [kind, components] of Object.entries(manifest.components)) {
     for (const [id, component] of Object.entries(components)) {
         for (const [block, file] of Object.entries(component.codeFiles)) {
+            if (kind === 'connection' && id === 'oauth' && block === 'common' && file === '.secrets/oauth-common.json')
+                continue;
             if (block === 'code' || block === 'test') {
                 const source = new URL(file, app);
                 new Script(readFileSync(source, 'utf8'), { filename: fileURLToPath(source) });

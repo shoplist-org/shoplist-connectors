@@ -1,6 +1,6 @@
 # Make review test scenarios
 
-Run these in the private Shoplist app version intended for review. Use a dedicated Shoplist team with no unlocked stores, no customer data, and allowance for at least 105 unique stores in the current billing period. Store reads count toward that allowance. Use an API key with `stores:read`, `apps:read`, `contacts:search`, and `contacts:reveal`. Set up a second connection using the registered Make OAuth client and the same test team. Enter credentials only in Make's connection form.
+Run these in the private Shoplist app version intended for review. Use a dedicated Shoplist team with no unlocked stores, no customer data, and allowance for at least 105 unique stores in the current billing period. Store reads count toward that allowance. Use an API key with `stores:read`, `apps:read`, `contacts:search`, and `contacts:reveal`. For the second connection, choose **Shoplist OAuth 2.0**, leave the advanced client fields empty, click **Save**, and approve access for the same test team in Shoplist.
 
 Leave fields blank or at their default unless specified. Run each search on its own route and put it last. Run each scenario once and keep the latest sanitized execution link. The cases below use public storefront or listing data and a synthetic contact ID. Select only **Traffic** in **Include Groups** where shown.
 
@@ -22,6 +22,6 @@ ColourPop is a public Shoplist store. `judgeme` is the public Shopify handle for
 ## Connection checks
 
 1. Try a separate API-key connection with the dummy value `invalid-make-review-key`. The validation call to `GET /v1/me` must fail, and Make must refuse to save the connection. Create the working connection with the test-team key.
-2. Try OAuth with the registered client ID and dummy secret `invalid-make-review-secret`. The token exchange must fail. Repeat with the correct client credentials and run the universal request. After the access token expires, run it again and verify a successful refresh without exposing request or response credentials.
-3. If the test partner client allows `usage:read`, create a separate OAuth connection with **Additional scopes** set to `usage:read`. Run **Make an API Call** with **Method** `GET` and **URL** `/usage`. Verify HTTP 200 and the billing-period collection belongs to the synthetic team.
+2. Create a separate OAuth connection and open the advanced fields. Leave **Shoplist Client ID** empty and enter the dummy value `invalid-make-review-secret` in **Shoplist Client Secret**. The token exchange must fail. Run the universal request with the working OAuth connection. After the access token expires, run it again and verify a successful refresh without exposing request or response credentials.
+3. Create a separate OAuth connection with the client fields empty and **Additional scopes** set to `usage:read`. Run **Make an API Call** with **Method** `GET` and **URL** `/usage`. Verify HTTP 200 and the billing-period collection belongs to the synthetic team.
 4. Review the execution logs before sharing them. Confirm that bearer headers, OAuth codes, PKCE verifiers, client secrets, and tokens are absent or redacted. Share the private scenario links and recent successful executions plus the 404 execution. Keep any failed credential setup out of shared screenshots.
