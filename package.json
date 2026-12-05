@@ -25,6 +25,7 @@
     },
     "devDependencies": {
         "@apify/eslint-config": "2.0.6",
+        "@shoplist/api-client": "workspace:*",
         "@types/node": "22.20.7",
         "ajv": "6.15.0",
         "eslint": "9.39.5",

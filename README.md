@@ -50,6 +50,8 @@ The integration uses Shoplist partner OAuth with PKCE and labels the connection 
 
 `pnpm validate:zapier` bundles the shared client, then runs `zapier-platform validate --without-style` locally. The mocked tests cover the OAuth request templates, the refresh signal and token exchange, and all five actions.
 
+After the workspace install and validation, run `pnpm --filter shoplist-zapier build` to create `connectors/zapier/build/build.zip` and `connectors/zapier/build/source.zip` for an approved upload. The workspace root supplies the private client to esbuild. Zapier's temporary install uses the app's standalone manifest and inherits the workspace's minimum release age. The build script skips Zapier's remote style check and runs the CLI's archive test.
+
 ## Set up the Make custom app
 
 For a separately approved setup, create an empty private **Shoplist** custom app in Make. Open `connectors/make` in VS Code with the Make Apps Editor extension. Right-click `makecomapp.json`, select **Deploy to Make**, and add an origin for the new app. Enter its Make zone API URL, app ID, and version. Point the origin at a Make deployment API token file under the local `.secrets/` directory. Select the origin and deploy the unpaired connections and modules as new components. In Scenario Builder, the app should offer both Shoplist connection types on each module. [Make's deployment guide](https://developers.make.com/custom-apps-documentation/get-started/choose-how-to-build-your-custom-app/apps-sdk/local-development-for-apps/deploy-changes-from-local-app-to-make-app) · [Origin setup](https://developers.make.com/custom-apps-documentation/get-started/choose-how-to-build-your-custom-app/apps-sdk/local-development-for-apps/create-a-new-app-origin)
