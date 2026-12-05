@@ -28,23 +28,7 @@
             }
         },
         "endpoint": {},
-        "function": {
-            "shoplistBase64Url": {
-                "codeFiles": {
-                    "code": "functions/shoplistBase64Url/function.code.js"
-                }
-            },
-            "shoplistApiRequest": {
-                "codeFiles": {
-                    "code": "functions/shoplistApiRequest/function.code.js"
-                }
-            },
-            "parseShoplistDates": {
-                "codeFiles": {
-                    "code": "functions/parseShoplistDates/function.code.js"
-                }
-            }
-        },
+        "function": {},
         "module": {
             "searchStores": {
                 "label": "Find stores",

@@ -32,12 +32,13 @@ pnpm deploy:make -- --app shoplist-7utxuy --app-version 1
 
 The preview reads `makecomapp.json` and its source files offline. It lists each component and section in the upload plan.
 
-1. Confirm that the target app has custom IML function **write** access. Make may require its support form for enablement or for changes to function code. The SDK cannot confirm or grant that access. [Make's custom IML function guide](https://developers.make.com/custom-apps-documentation/app-components/iml-functions)
-2. In your shell, set `MAKE_API_KEY` from your secret store with `sdk-apps:read` and `sdk-apps:write` scopes. Set `MAKE_ZONE` to `us2.make.com`. The script reads credentials from the environment.
-3. After confirming IML write access, run the upload.
+The app uses built-in IML only. Deploying it requires standard SDK app access.
+
+1. In your shell, set `MAKE_API_KEY` from your secret store with `sdk-apps:read` and `sdk-apps:write` scopes. Set `MAKE_ZONE` to `us2.make.com`. The script reads credentials from the environment.
+2. After separate release approval, run the upload.
 
     ```sh
-    pnpm deploy:make -- --app shoplist-7utxuy --app-version 1 --live --iml-enabled
+    pnpm deploy:make -- --app shoplist-7utxuy --app-version 1 --live
     ```
 
 The uploader verifies the app is private, creates missing components, checks metadata and connection bindings, and reads back every source section. A section with matching readback is reported as unchanged. Common data is compared as a JSON object when the manifest points to a file. A null file entry is ignored by the uploader.

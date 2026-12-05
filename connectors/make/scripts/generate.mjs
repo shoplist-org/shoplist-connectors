@@ -11,6 +11,7 @@ const openapi = JSON.parse(readFileSync(new URL('../../../packages/client/openap
 const check = process.argv.includes('--check');
 const apiVersionPath = new URL(partnerOAuth.resource).pathname;
 const apiPath = (path) => path.slice(apiVersionPath.length);
+const imlPattern = (pattern) => JSON.stringify(pattern.toString());
 
 function save(path, value) {
     const file = new URL(path, appRoot);
@@ -30,6 +31,14 @@ const clientFields = {
     resource: partnerOAuth.resource,
 };
 const redirectUri = '{{oauth.makeRedirectUri}}';
+const codeChallenge = [
+    [/[+]/g, '-'],
+    [/[/]/g, '_'],
+    [/=+$/, ''],
+].reduce(
+    (value, [pattern, replacement]) => `replace(${value}, ${imlPattern(pattern)}, '${replacement}')`,
+    "sha256(temp.code_verifier, 'base64')",
+);
 
 function tokenRequest(body, sensitiveFields, refreshToken) {
     return {
@@ -100,7 +109,7 @@ save(oauthFiles.communication, {
             response_type: 'code',
             redirect_uri: redirectUri,
             scope: "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
-            code_challenge: "{{shoplistBase64Url(sha256(temp.code_verifier, 'base64'))}}",
+            code_challenge: `{{${codeChallenge}}}`,
             code_challenge_method: 'S256',
         },
         response: { temp: { code: '{{query.code}}' } },
@@ -450,6 +459,14 @@ saveModule(
 );
 
 const universal = modules.makeApiCall.codeFiles;
+// A full URL bypasses Base. Also reject path segments a URL parser could normalize outside /v1.
+const relativePath =
+    /^(?:\/(?!(?:[.]|%2e){1,2}(?:\/|$))(?:[a-z0-9._~!$&'()*+,;=:@-]|%(?![01][0-9a-f]|25|2f|5c|7f)[0-9a-f]{2})+)+\/?$/i;
+const headerName = /"[a-zA-Z0-9!#$%&'*+.^_`|~-]+"/.source;
+const headerNames = new RegExp(String.raw`^\[(?:${headerName}(?:,${headerName})*)?\]$`);
+const reservedHeader =
+    /"(?:authorization|cookie|host|content-length|transfer-encoding|connection|upgrade|forwarded|__proto__|constructor|prototype|(?:proxy-|x-forwarded-)[^"]*)"/i;
+const suppliedHeaders = 'ifempty(parameters.headers, emptyarray)';
 const pairField = (name, label, entryLabel, help) => ({
     name,
     label,
@@ -484,7 +501,12 @@ saveModule(
             default: 'GET',
             options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value })),
         },
-        pairField('headers', 'Headers', 'header', 'The connection supplies the Authorization header.'),
+        pairField(
+            'headers',
+            'Headers',
+            'header',
+            'Use single-line values. The connection supplies authentication and Make handles routing headers.',
+        ),
         pairField('qs', 'Query parameters', 'parameter', 'Enter names and values without URL encoding.'),
         {
             name: 'body',
@@ -494,11 +516,23 @@ saveModule(
         },
     ],
     {
-        temp: { request: '{{shoplistApiRequest(parameters.url, parameters.headers)}}' },
-        url: '{{temp.request.path}}',
+        temp: {
+            path: "{{ifempty(parameters.url, '')}}",
+            headerNames: `{{createJSON(map(${suppliedHeaders}, 'key'))}}`,
+            headerValues: `{{join(map(${suppliedHeaders}, 'value'), '')}}`,
+        },
+        condition: `{{${[
+            'length(temp.path) > 0',
+            'length(temp.path) <= 500',
+            `replace(temp.path, ${imlPattern(relativePath)}, '') == ''`,
+            `replace(temp.headerNames, ${imlPattern(headerNames)}, '') == ''`,
+            `replace(temp.headerNames, ${imlPattern(reservedHeader)}, '') == temp.headerNames`,
+            `replace(temp.headerValues, ${imlPattern(/[\r\n]/g)}, '') == temp.headerValues`,
+        ].join(' && ')}}}`,
+        url: '{{temp.path}}',
         method: '{{parameters.method}}',
         encodeUrl: false,
-        headers: { '{{...}}': '{{temp.request.headers}}' },
+        headers: { '{{...}}': `{{toCollection(${suppliedHeaders}, 'key', 'value')}}` },
         qs: { '{{...}}': "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}" },
         type: 'json',
         body: '{{parameters.body}}',
@@ -556,15 +590,21 @@ function fields(properties) {
     return Object.entries(properties).map(([name, schema]) => ({ name, ...field(schema) }));
 }
 
-function datePaths(schema, path = '') {
-    if (schema.format === 'date-time') return [path];
-    return [
-        ...Object.entries(schema.properties ?? {}).flatMap(([name, value]) =>
-            datePaths(value, path ? `${path}.${name}` : name),
-        ),
-        ...(schema.items ? datePaths(schema.items, `${path}.*`) : []),
-        ...(schema.anyOf ?? schema.oneOf ?? []).flatMap((value) => datePaths(value, path)),
-    ];
+function dateOutput(outputFields, source) {
+    let output = source;
+    for (const { name, type, spec } of outputFields) {
+        const value = `${source}.${name}`;
+        if (type === 'date') {
+            output = `set(${output}, '${name}', if(${value}, parseDate(${value}), ${value}))`;
+        } else if (type === 'collection') {
+            const collection = dateOutput(spec, value);
+            if (collection !== value) {
+                output = `set(${output}, '${name}', if(${value}, ${collection}, ${value}))`;
+            }
+        }
+        // Arrays retain the provider's ISO text and use date fields in the interface.
+    }
+    return output;
 }
 
 for (const [key, module] of Object.entries(modules)) {
@@ -575,11 +615,9 @@ for (const [key, module] of Object.entries(modules)) {
         const { schema: response, example } = operation.responses['200'].content['application/json'];
         const source = module.moduleType === 'search' ? 'item' : 'body';
         const output = source === 'item' ? response.properties.data.items : response;
-        const dates = [...new Set(datePaths(output))];
-        request.response.output = dates.length
-            ? `{{parseShoplistDates(${source}, '${dates.join(',')}')}}`
-            : `{{${source}}}`;
-        save(module.codeFiles.interface, fields(output.properties));
+        const outputFields = fields(output.properties);
+        request.response.output = `{{${dateOutput(outputFields, source)}}}`;
+        save(module.codeFiles.interface, outputFields);
         save(module.codeFiles.samples, source === 'item' ? example.data[0] : example);
         const scopes = operation.security.find(({ partnerOAuth: allowed }) => allowed).partnerOAuth;
         save(module.codeFiles.scope, scopes);
