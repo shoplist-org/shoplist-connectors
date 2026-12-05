@@ -20,6 +20,7 @@ for (const file of readdirSync(schemas).filter((name) => name.endsWith('.json'))
 const manifest = readJson(new URL('makecomapp.json', app));
 const schemaForBlock = {
     base: 'base.json',
+    groups: 'groups.json',
     params: 'parameters.json',
     staticParams: 'parameters.json',
     mappableParams: 'parameters.json',
@@ -44,7 +45,8 @@ function validate(file, schema) {
 
 validate('makecomapp.json', 'makecomapp.schema.json');
 for (const [block, file] of Object.entries(manifest.generalCodeFiles)) {
-    if (file) validate(file, schemaForBlock[block]);
+    // The readme is Markdown, which has no editor schema.
+    if (file && block !== 'readme') validate(file, schemaForBlock[block]);
 }
 for (const [kind, components] of Object.entries(manifest.components)) {
     for (const [id, component] of Object.entries(components)) {
