@@ -3,8 +3,8 @@
     "generalCodeFiles": {
         "base": "app/base.iml.json",
         "common": null,
-        "groups": null,
-        "readme": null
+        "groups": "app/groups.json",
+        "readme": "app/readme.md"
     },
     "components": {
         "connection": {

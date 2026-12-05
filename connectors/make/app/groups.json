@@ -1,0 +1,18 @@
+[
+    {
+        "label": "Stores",
+        "modules": ["searchStores", "getStore", "enrichDomains", "countStores"]
+    },
+    {
+        "label": "Apps",
+        "modules": ["getApp", "findAppStores"]
+    },
+    {
+        "label": "Contacts",
+        "modules": ["findContacts", "revealContacts"]
+    },
+    {
+        "label": "Other",
+        "modules": ["makeApiCall"]
+    }
+]

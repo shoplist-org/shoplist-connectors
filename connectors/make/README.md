@@ -48,6 +48,10 @@ Keep the updated `origins` mapping in `makecomapp.json` for the next upload. It 
 
 A failed create stops the deploy and leaves a mapping with `remote: null`. Inspect the target in Make before rerunning. If Make created the component, fill in its verified remote name. If you confirm the component is absent, remove the pending mapping to allow a new create. For an existing connection with a matching label and no mapping, verify its type and add its actual remote name to the origin. If a process ended abruptly and left `connectors/make/.artifacts/make-deploy.lock`, remove the lock after confirming the process has exited.
 
+## README and groups
+
+`app/readme.md` is the README that Make shows for the app. `app/groups.json` sorts the modules into Stores, Apps, Contacts and Other in the module picker. `pnpm deploy:make --live` uploads both.
+
 ## App icon
 
 `assets/icon.png` is the Shoplist trend bag (white on transparent, 512 by 512) from the brand master `other/assets/shoplist-1600x1600.png` in the brain repo. Make shows it on the app's black theme color. `pnpm deploy:make --live` uploads it on every run.
