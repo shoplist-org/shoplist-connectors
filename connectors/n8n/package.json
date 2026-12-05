@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-shoplist",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "description": "Find Shopify stores, apps and contacts with Shoplist",
     "license": "MIT",
     "homepage": "https://shoplist.co/docs",
@@ -24,6 +24,7 @@
     "scripts": {
         "build": "n8n-node build && node scripts/bundle.mjs",
         "lint": "n8n-node lint",
+        "scan": "node scripts/scan.mjs",
         "typecheck": "tsc --noEmit -p tsconfig.json"
     },
     "files": [
@@ -40,7 +41,7 @@
         ]
     },
     "devDependencies": {
-        "@n8n/node-cli": "1.5.1",
+        "@n8n/node-cli": "1.5.2",
         "@shoplist/api-client": "workspace:*",
         "esbuild": "0.28.2",
         "eslint": "9.29.0",

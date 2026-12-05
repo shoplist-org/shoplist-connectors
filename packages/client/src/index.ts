@@ -35,12 +35,25 @@ export type ShoplistProblem = components['schemas']['Problem'];
 
 export const SHOPLIST_API_URL = 'https://api.shoplist.co';
 
-export interface ShoplistClientOptions {
-    token: string;
+type FetchResponse = Pick<Response, 'ok' | 'status' | 'json'> & {
+    headers: Pick<Headers, 'get'>;
+    body?: Response['body'];
+};
+
+type FetchOptions = {
+    method: 'GET' | 'POST';
+    headers: Record<string, string>;
+    body?: string;
+    redirect: 'error';
+};
+
+type ShoplistFetch = (url: string, options: FetchOptions) => Promise<FetchResponse>;
+
+export type ShoplistClientOptions = {
     baseUrl?: string;
-    fetch?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
     maxRetries?: 0 | 1 | 2;
-}
+} & ({ token: string; fetch?: ShoplistFetch } | { token?: string; fetch: ShoplistFetch });
 
 export interface IdempotencyOptions {
     idempotencyKey?: string;
@@ -66,7 +79,7 @@ export class ShoplistApiError extends Error {
 
 const MAX_RETRY_DELAY_MS = 30_000;
 
-function retryDelay(response: Response): number | undefined {
+function retryDelay(response: FetchResponse): number | undefined {
     const header = response.headers.get('Retry-After')?.trim();
     if (!header) return undefined;
     const delay = /^\d+$/.test(header) ? Number(header) * 1_000 : Math.max(0, Date.parse(header) - Date.now());
@@ -74,7 +87,7 @@ function retryDelay(response: Response): number | undefined {
     return delay <= MAX_RETRY_DELAY_MS ? delay : undefined;
 }
 
-async function apiError(response: Response): Promise<ShoplistApiError> {
+async function apiError(response: FetchResponse): Promise<ShoplistApiError> {
     let value: unknown;
     if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/problem+json') {
         value = await response.json().catch(() => undefined);
@@ -97,13 +110,15 @@ function pathSegment(value: string): string {
 
 export class ShoplistClient {
     private readonly baseUrl: string;
-    private readonly fetcher: typeof fetch;
+    private readonly fetcher: ShoplistFetch;
+    private readonly sleep: ShoplistClientOptions['sleep'];
     private readonly maxRetries: number;
-    private readonly token: string;
+    private readonly token: ShoplistClientOptions['token'];
 
-    constructor({ token, baseUrl = SHOPLIST_API_URL, fetch: fetcher, maxRetries = 2 }: ShoplistClientOptions) {
+    constructor({ token, baseUrl = SHOPLIST_API_URL, fetch: fetcher, sleep, maxRetries = 2 }: ShoplistClientOptions) {
         this.baseUrl = baseUrl.replace(/\/+$/, '');
         this.fetcher = fetcher ?? (async (url, options) => fetch(url, options));
+        this.sleep = sleep;
         this.maxRetries = Math.min(2, maxRetries);
         this.token = token;
     }
@@ -173,8 +188,8 @@ export class ShoplistClient {
     ): Promise<ShoplistResponse<T>> {
         const headers: Record<string, string> = {
             Accept: 'application/json, application/problem+json',
-            Authorization: `Bearer ${this.token}`,
         };
+        if (this.token !== undefined) headers.Authorization = `Bearer ${this.token}`;
         const body = input === undefined ? undefined : JSON.stringify(input);
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (options?.idempotencyKey !== undefined) headers['Idempotency-Key'] = options.idempotencyKey;
@@ -189,13 +204,11 @@ export class ShoplistClient {
                 };
             }
 
-            if (attempt < this.maxRetries && (response.status === 429 || response.status === 503)) {
+            if (this.sleep && attempt < this.maxRetries && (response.status === 429 || response.status === 503)) {
                 const delay = retryDelay(response);
                 if (delay !== undefined) {
                     await response.body?.cancel().catch(() => undefined);
-                    await new Promise<void>((resolve) => {
-                        setTimeout(resolve, delay);
-                    });
+                    await this.sleep(delay);
                     continue;
                 }
             }

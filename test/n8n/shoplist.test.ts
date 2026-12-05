@@ -5,11 +5,43 @@ import { ShoplistApi } from '../../connectors/n8n/credentials/ShoplistApi.creden
 import { Shoplist } from '../../connectors/n8n/nodes/Shoplist/Shoplist.node.js';
 
 type ExecuteContext = ThisParameterType<Shoplist['execute']>;
+type LoadOptionsContext = ThisParameterType<Shoplist['methods']['loadOptions']['listCategories']>;
+type RequestOptions = Parameters<ExecuteContext['helpers']['httpRequestWithAuthentication']>[1];
 const token = `sl_live_${'x'.repeat(43)}`;
+
+async function httpRequestWithAuthentication(
+    this: ExecuteContext | LoadOptionsContext,
+    credential: string,
+    options: RequestOptions,
+) {
+    expect(this.helpers.httpRequestWithAuthentication).toBe(httpRequestWithAuthentication);
+    expect(credential).toBe('shoplistApi');
+    expect(options).toMatchObject({
+        encoding: 'text',
+        disableFollowRedirect: true,
+        returnFullResponse: true,
+        ignoreHttpStatusErrors: true,
+    });
+    const headers = new Headers(options.headers as Record<string, string>);
+    expect(headers.has('Authorization')).toBe(false);
+    headers.set('Authorization', `Bearer ${token}`);
+    if (typeof options.url !== 'string') throw new Error('Expected a URL string from the Shoplist node.');
+    const response = await fetch(options.url, {
+        method: options.method,
+        headers,
+        body: typeof options.body === 'string' ? options.body : undefined,
+        redirect: 'error',
+    });
+    return {
+        statusCode: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+    };
+}
 
 function context(parameters: Record<string, unknown>[], continueOnFail = false): ExecuteContext {
     return {
-        getCredentials: vi.fn().mockResolvedValue({ apiKey: token }),
+        helpers: { httpRequestWithAuthentication },
         getInputData: () => parameters.map(() => ({ json: {} })),
         getNodeParameter: (name: string, index: number, fallback: unknown) => parameters[index][name] ?? fallback,
         getNode: () => ({ name: 'Shoplist', type: 'n8n-nodes-shoplist.shoplist' }),
@@ -73,10 +105,42 @@ describe('Shoplist n8n node', () => {
             expect.objectContaining({
                 method: 'POST',
                 body: JSON.stringify({ filters: { countries: ['US'] }, sort: 'newest', cursor: 'start', limit: 5 }),
-                headers: expect.objectContaining({ Authorization: `Bearer ${token}` }),
+                headers: expect.any(Headers),
             }),
         );
+        expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Authorization')).toBe(`Bearer ${token}`);
         expect(output).toEqual([[{ json: body, pairedItem: { item: 0 } }]]);
+    });
+
+    it('retries authenticated requests and preserves Shoplist error details', async () => {
+        const fetcher = mockHttp()
+            .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '0' } }))
+            .mockResolvedValueOnce(
+                Response.json(
+                    { code: 'insufficient_scope', detail: 'Missing the stores scope' },
+                    {
+                        status: 403,
+                        headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': 'request-test' },
+                    },
+                ),
+            );
+
+        const output = await new Shoplist().execute.call(context([search], true));
+        expect(fetcher).toHaveBeenCalledTimes(2);
+        expect(fetcher.mock.calls[1]).toEqual(fetcher.mock.calls[0]);
+        expect(output).toEqual([
+            [
+                {
+                    json: {
+                        error: 'Missing the stores scope',
+                        code: 'insufficient_scope',
+                        status: 403,
+                        request_id: 'request-test',
+                    },
+                    pairedItem: { item: 0 },
+                },
+            ],
+        ]);
     });
 
     it('follows a short page and reduces the final request to the remaining result limit', async () => {
@@ -181,9 +245,9 @@ describe('Shoplist n8n node', () => {
             expect.objectContaining({
                 method: 'POST',
                 body: '{"domains":["one.example","two.example","three.example"]}',
-                headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
             }),
         );
+        expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Idempotency-Key')).toEqual(expect.any(String));
         expect(output[0][0].json).toEqual(body);
     });
 
@@ -307,9 +371,7 @@ describe('Shoplist n8n contact and app store actions', () => {
         shoplist()
             .get('/v1/taxonomy')
             .reply(200, { data: { categories: [{ value: 'category-id', label: 'Books' }] } });
-        const loadContext = { getCredentials: async () => ({ apiKey: token }) } as unknown as ThisParameterType<
-            typeof node.methods.loadOptions.listCategories
-        >;
+        const loadContext = { helpers: { httpRequestWithAuthentication } } as unknown as LoadOptionsContext;
         await expect(node.methods.loadOptions.listCategories.call(loadContext)).resolves.toEqual([
             { name: 'Books', value: 'category-id' },
         ]);

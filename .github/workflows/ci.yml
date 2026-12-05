@@ -24,4 +24,5 @@ jobs:
             - run: pnpm test
             - run: pnpm lint:n8n
             - run: pnpm build:n8n
+            - run: pnpm scan:n8n
             - run: pnpm validate:zapier

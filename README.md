@@ -19,6 +19,7 @@ pnpm typecheck
 pnpm test
 pnpm lint:n8n
 pnpm build:n8n
+pnpm scan:n8n
 pnpm validate:zapier
 ```
 
@@ -32,11 +33,13 @@ pnpm refresh:openapi
 pnpm refresh:openapi ../keat/apps/api-docs/openapi/v1.json
 ```
 
-The client reads `Retry-After` on HTTP 429 and 503 and retries up to twice when the server asks for a wait of 30 seconds or less. Search and enrichment accept an idempotency key. Reuse the same key and body when retrying the same request.
+With a `sleep` function supplied, the client reads `Retry-After` on HTTP 429 and 503 and retries up to twice when the server asks for a wait of 30 seconds or less. The n8n node supplies n8n's sleep helper. Search and enrichment accept an idempotency key. Reuse the same key and body when retrying the same request.
 
 ## Use the n8n node
 
 See the [n8n action list and credential setup](connectors/n8n/README.md). The credential test calls `GET /v1/me`.
+
+Run `pnpm lint:n8n` to check source files and `pnpm scan:n8n` after building to apply n8n's vetting rules to the packed manifest and compiled JavaScript.
 
 ## Zapier
 

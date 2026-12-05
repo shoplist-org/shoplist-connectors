@@ -19,6 +19,11 @@ function success(): Response {
     return new Response('{"data":{}}', { headers: { 'X-Request-Id': requestId } });
 }
 
+const sleep = async (ms: number) =>
+    new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+    });
+
 describe('ShoplistClient', () => {
     afterEach(() => vi.useRealTimers());
 
@@ -51,7 +56,7 @@ describe('ShoplistClient', () => {
             .fn<typeof fetch>()
             .mockResolvedValueOnce(problem(429, 'rate_limited', '2'))
             .mockResolvedValueOnce(success());
-        const client = new ShoplistClient({ token, fetch: fetcher });
+        const client = new ShoplistClient({ token, fetch: fetcher, sleep });
         const result = client.enrichStores({ domains: ['shop.example'] }, { idempotencyKey: 'enrich-batch-1' });
 
         await vi.advanceTimersByTimeAsync(1999);
@@ -115,7 +120,7 @@ describe('ShoplistClient', () => {
             .mockResolvedValueOnce(problem(503, 'service_unavailable', 'Thu, 01 Jan 2026 00:00:03 GMT'))
             .mockResolvedValueOnce(problem(503, 'service_unavailable', '1'))
             .mockResolvedValueOnce(problem(503, 'service_unavailable', '1'));
-        const client = new ShoplistClient({ token, fetch: fetcher });
+        const client = new ShoplistClient({ token, fetch: fetcher, sleep });
 
         const outcome = expect(client.getMe()).rejects.toMatchObject({ status: 503, code: 'service_unavailable' });
         await vi.advanceTimersByTimeAsync(2999);
@@ -131,17 +136,29 @@ describe('ShoplistClient', () => {
         'surfaces a retryable error immediately with Retry-After %s',
         async (value) => {
             const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(problem(429, 'rate_limited', value));
-            await expect(new ShoplistClient({ token, fetch: fetcher }).getMe()).rejects.toMatchObject({ status: 429 });
+            const wait = vi.fn(sleep);
+            await expect(new ShoplistClient({ token, fetch: fetcher, sleep: wait }).getMe()).rejects.toMatchObject({
+                status: 429,
+            });
             expect(fetcher).toHaveBeenCalledTimes(1);
+            expect(wait).not.toHaveBeenCalled();
         },
     );
 
-    it('allows the smoke script to make exactly one attempt', async () => {
-        const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(problem(503, 'service_unavailable', '0'));
-        await expect(new ShoplistClient({ token, fetch: fetcher, maxRetries: 0 }).getMe()).rejects.toMatchObject({
-            status: 503,
-        });
+    it('makes a single attempt when no sleep function is supplied', async () => {
+        const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(problem(429, 'rate_limited', '0'));
+        await expect(new ShoplistClient({ token, fetch: fetcher }).getMe()).rejects.toMatchObject({ status: 429 });
         expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    it('honors maxRetries: 0 even with a sleep function', async () => {
+        const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(problem(503, 'service_unavailable', '0'));
+        const wait = vi.fn(sleep);
+        await expect(
+            new ShoplistClient({ token, fetch: fetcher, sleep: wait, maxRetries: 0 }).getMe(),
+        ).rejects.toMatchObject({ status: 503 });
+        expect(fetcher).toHaveBeenCalledTimes(1);
+        expect(wait).not.toHaveBeenCalled();
     });
 });
 
