@@ -1,6 +1,6 @@
 # Shoplist for Make
 
-Use a Shoplist OAuth connection or a workspace API key. Authorize an existing OAuth connection again to add the contact scopes. If you use an API key, grant it `contacts:search` and `contacts:reveal` for the contact modules.
+To connect with **Shoplist OAuth 2.0**, leave the advanced client fields empty, click **Save**, and approve access on Shoplist. Fill in the advanced fields if Shoplist gave you your own partner client. Authorize an existing OAuth connection again to add the contact scopes. If you use a workspace API key, grant it `contacts:search` and `contacts:reveal` for the contact modules.
 
 | Module                   | Result                                                                   |
 | ------------------------ | ------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Find stores, Count stores, and Find stores using an app have structured fields, 
 
 Search modules follow Shoplist cursors and emit a bundle for each result, up to **Limit**. Set **Cursor** to resume a search with the same inputs.
 
-For **Make an API Call**, enter a path relative to `https://api.shoplist.co/v1`, such as `/taxonomy`. Enter query parameters in their own fields. The module sends the path to the Shoplist API and shows its errors for invalid routes. The connection supplies the Authorization header even if you enter one. For OAuth access to `/usage`, create a connection with `usage:read` under **Additional scopes** using a Shoplist partner client allowed to request that scope.
+For **Make an API Call**, enter a path relative to `https://api.shoplist.co/v1`, such as `/taxonomy`. Enter query parameters in their own fields. The module sends the path to the Shoplist API and shows its errors for invalid routes. The connection supplies the Authorization header even if you enter one. For OAuth access to `/usage`, create a connection with `usage:read` under **Additional scopes**.
 
 See the [repository README](../../README.md#set-up-the-make-custom-app) for setup and approved deployment.
 
@@ -30,18 +30,19 @@ Preview the upload to Shoplist's existing private Make app from the repository r
 pnpm deploy:make -- --app shoplist-7utxuy --app-version 1
 ```
 
-The preview reads `makecomapp.json` and its source files offline. It lists each component and section in the upload plan.
+The preview reads `makecomapp.json` and the app source offline. It lists each component and section in the upload plan without opening the OAuth Common data file.
 
 The app uses built-in IML only. Deploying it requires standard SDK app access.
 
 1. In your shell, set `MAKE_API_KEY` from your secret store with `sdk-apps:read` and `sdk-apps:write` scopes. Set `MAKE_ZONE` to `us2.make.com`. The script reads credentials from the environment.
-2. After separate release approval, run the upload.
+2. Obtain the Make OAuth client credentials from Shoplist ops. Store them as non-empty JSON strings named `clientId` and `clientSecret` in `connectors/make/.secrets/oauth-common.json`. Git ignores this file.
+3. After separate release approval, run the upload.
 
     ```sh
     pnpm deploy:make -- --app shoplist-7utxuy --app-version 1 --live
     ```
 
-The uploader verifies the app is private, creates missing components, checks metadata and connection bindings, and reads back every source section. A section with matching readback is reported as unchanged. Common data is compared as a JSON object when the manifest points to a file. A null file entry is ignored by the uploader.
+The uploader verifies the app is private, creates missing components, checks metadata and connection bindings, and requests readback for each source section. A section with matching readback is reported as unchanged. The uploader compares OAuth Common data as a JSON object and keeps its values out of the report. If Make accepts the write and returns no Common data on readback, the report says `set, not readable`. A null file entry is ignored by the uploader.
 
 Keep the updated `origins` mapping in `makecomapp.json` for the next upload. It records the target and component IDs. The Make Apps Editor schema requires an `apikeyFile` field, so new origins include a placeholder path under `.secrets/`. The script uses that path only as manifest metadata.
 

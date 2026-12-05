@@ -3,15 +3,19 @@
         "name": "clientId",
         "type": "text",
         "label": "Shoplist Client ID",
-        "required": true,
-        "editable": true
+        "required": false,
+        "editable": true,
+        "advanced": true,
+        "help": "Leave empty unless Shoplist gave you your own partner client."
     },
     {
         "name": "clientSecret",
         "type": "password",
         "label": "Shoplist Client Secret",
-        "required": true,
-        "editable": true
+        "required": false,
+        "editable": true,
+        "advanced": true,
+        "help": "Leave empty unless Shoplist gave you your own partner client."
     },
     {
         "name": "additionalScopes",

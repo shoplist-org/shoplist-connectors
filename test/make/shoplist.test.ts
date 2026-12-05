@@ -303,21 +303,22 @@ describe('Make Custom App', () => {
         ]);
     });
 
-    it('uses the shared OAuth constants and exchanges the same verifier with S256', () => {
+    it('uses the Make OAuth client by default and exchanges the same verifier with S256', () => {
         const oauth = readBlock<{
-            authorize: { url: string; qs: Record<string, string>; temp: Record<string, string> };
+            authorize: Request & { qs: Record<string, string>; temp: Record<string, string> };
             token: Request;
             refresh: Request;
             info: Request;
         }>(connection.oauth, 'communication');
+        expect(connection.oauth.codeFiles.common).toBe('.secrets/oauth-common.json');
         expect(readBlock(connection.oauth, 'defaultScope')).toEqual(partnerOAuth.scopes);
         expect(Object.keys(readBlock<Record<string, string>>(connection.oauth, 'scopeList'))).toEqual([
             ...partnerOAuth.scopes,
             'usage:read',
         ]);
         expect(readBlock<Field[]>(connection.oauth, 'params')).toEqual([
-            expect.objectContaining({ name: 'clientId', type: 'text', required: true }),
-            expect.objectContaining({ name: 'clientSecret', type: 'password', required: true }),
+            expect.objectContaining({ name: 'clientId', type: 'text', required: false, advanced: true }),
+            expect.objectContaining({ name: 'clientSecret', type: 'password', required: false, advanced: true }),
             expect.objectContaining({
                 name: 'additionalScopes',
                 options: [{ value: 'usage:read', label: 'usage:read' }],
@@ -326,14 +327,16 @@ describe('Make Custom App', () => {
         expect(oauth.authorize).toMatchObject({
             url: partnerOAuth.authorizeUrl,
             qs: {
-                client_id: '{{parameters.clientId}}',
+                client_id: '{{ifempty(parameters.clientId, common.clientId)}}',
                 resource: partnerOAuth.resource,
-                redirect_uri: '{{oauth.makeRedirectUri}}',
+                redirect_uri: '{{oauth.localRedirectUri}}',
                 scope: "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
                 code_challenge_method: 'S256',
                 code_challenge: expect.stringContaining("sha256(temp.code_verifier, 'base64')"),
             },
         });
+        expect(oauth.authorize.qs).not.toHaveProperty('client_secret');
+        expect(oauth.authorize.log?.sanitize).toContain('request.qs.client_id');
         expect(oauth.authorize.temp.code_verifier).toBe('{{uuid}}{{uuid}}');
         const challenge = oauth.authorize.qs!.code_challenge;
         const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
@@ -351,12 +354,13 @@ describe('Make Custom App', () => {
                 type: 'urlencoded',
                 body: {
                     resource: partnerOAuth.resource,
-                    client_id: '{{parameters.clientId}}',
-                    client_secret: '{{parameters.clientSecret}}',
+                    client_id: '{{ifempty(parameters.clientId, common.clientId)}}',
+                    client_secret: '{{ifempty(parameters.clientSecret, common.clientSecret)}}',
                 },
             });
             expect(request.log?.sanitize).toEqual(
                 expect.arrayContaining([
+                    'request.body.client_id',
                     'request.body.client_secret',
                     'response.body.access_token',
                     'response.body.refresh_token',

@@ -26,11 +26,11 @@ function save(path, value) {
 }
 
 const clientFields = {
-    client_id: '{{parameters.clientId}}',
-    client_secret: '{{parameters.clientSecret}}',
+    client_id: '{{ifempty(parameters.clientId, common.clientId)}}',
+    client_secret: '{{ifempty(parameters.clientSecret, common.clientSecret)}}',
     resource: partnerOAuth.resource,
 };
-const redirectUri = '{{oauth.makeRedirectUri}}';
+const redirectUri = '{{oauth.localRedirectUri}}';
 const codeChallenge = [
     [/[+]/g, '-'],
     [/[/]/g, '_'],
@@ -58,6 +58,7 @@ function tokenRequest(body, sensitiveFields, refreshToken) {
         },
         log: {
             sanitize: [
+                'request.body.client_id',
                 'request.body.client_secret',
                 ...sensitiveFields,
                 'response.body.access_token',
@@ -67,7 +68,13 @@ function tokenRequest(body, sensitiveFields, refreshToken) {
     };
 }
 
-const oauthFiles = manifest.components.connection.oauth.codeFiles;
+const oauthConnection = manifest.components.connection.oauth;
+const { common, ...oauthFiles } = oauthConnection.codeFiles;
+const oauthCommonFile = '.secrets/oauth-common.json';
+if (common !== oauthCommonFile) {
+    oauthConnection.codeFiles = { common: oauthCommonFile, ...oauthFiles };
+    save('makecomapp.json', manifest);
+}
 const extraScopes = Object.keys(openapi.components.securitySchemes.partnerOAuth.flows.authorizationCode.scopes).filter(
     (scope) => !partnerOAuth.scopes.includes(scope),
 );
@@ -79,9 +86,26 @@ const scopeLabels = {
     'contacts:reveal': 'Read available contact details for unlocked stores.',
     'usage:read': 'Read API usage and billing-period allowances.',
 };
+const partnerClientHelp = 'Leave empty unless Shoplist gave you your own partner client.';
 save(oauthFiles.params, [
-    { name: 'clientId', type: 'text', label: 'Shoplist Client ID', required: true, editable: true },
-    { name: 'clientSecret', type: 'password', label: 'Shoplist Client Secret', required: true, editable: true },
+    {
+        name: 'clientId',
+        type: 'text',
+        label: 'Shoplist Client ID',
+        required: false,
+        editable: true,
+        advanced: true,
+        help: partnerClientHelp,
+    },
+    {
+        name: 'clientSecret',
+        type: 'password',
+        label: 'Shoplist Client Secret',
+        required: false,
+        editable: true,
+        advanced: true,
+        help: partnerClientHelp,
+    },
     {
         name: 'additionalScopes',
         type: 'select',
@@ -113,7 +137,7 @@ save(oauthFiles.communication, {
             code_challenge_method: 'S256',
         },
         response: { temp: { code: '{{query.code}}' } },
-        log: { sanitize: ['request.qs.state', 'response.qs.code', 'response.qs.state'] },
+        log: { sanitize: ['request.qs.client_id', 'request.qs.state', 'response.qs.code', 'response.qs.state'] },
     },
     token: tokenRequest(
         {

@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,9 +12,12 @@ const target = ['--app', 'shoplist-7utxuy', '--app-version', '1'];
 const live = [...target, '--live'];
 const env = { MAKE_API_KEY: 'fake-credential-never-log', MAKE_ZONE: 'us2.make.com' };
 const manifestFile = 'makecomapp.json';
+const commonFile = '.secrets/oauth-common.json';
+const commonPath = '/api/v2/sdk/apps/connections/shoplist-7utxuy-oauth-34/common';
+const common = { clientId: 'fake-client-id-never-log', clientSecret: 'fake-client-secret-never-log' };
 const directories: string[] = [];
 
-function fixture() {
+function fixture(commonSource: string | null = JSON.stringify(common)) {
     const directory = mkdtempSync(join(tmpdir(), 'shoplist-make-deploy-'));
     directories.push(directory);
     for (const name of [manifestFile, 'app', 'connections', 'rpcs', 'modules']) {
@@ -26,6 +29,10 @@ function fixture() {
         manifestPath,
         JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), origins: [] }, null, 4),
     );
+    if (commonSource !== null) {
+        mkdirSync(join(directory, '.secrets'));
+        writeFileSync(join(directory, commonFile), commonSource);
+    }
     return directory;
 }
 
@@ -35,7 +42,13 @@ afterEach(() => {
 });
 
 // Exercise the installed SDK's real URL and body handling with an in-memory Make API.
-function mockSdk({ publicApp = false, mismatch = '', failCreate = false } = {}) {
+function mockSdk({
+    publicApp = false,
+    mismatch = '',
+    failCreate = false,
+    commonReadback = 200,
+    failCommonWrite = false,
+} = {}) {
     const requests: { path: string; method: string; body: unknown }[] = [];
     const components = new Map<string, Record<string, unknown>>();
     const sections = new Map<string, string>();
@@ -93,11 +106,19 @@ function mockSdk({ publicApp = false, mismatch = '', failCreate = false } = {}) 
             return Response.json({ [key]: detail });
         }
         if (method === 'PUT') {
+            if (path === commonPath && failCommonWrite) {
+                return Response.json({ message: JSON.stringify(common) }, { status: 400 });
+            }
             sections.set(path, text);
             return Response.json({ changed: true });
         }
         const saved = sections.get(path);
         if (saved !== undefined && method === 'GET') {
+            if (path === commonPath) {
+                if (commonReadback !== 200) return new Response(null, { status: commonReadback });
+                const { clientId, clientSecret } = JSON.parse(saved);
+                return Response.json({ clientSecret, clientId: mismatch === path ? 'different client ID' : clientId });
+            }
             if (path.endsWith('/common'))
                 return new Response(saved, { headers: { 'content-type': 'application/json' } });
             return new Response(path.endsWith(mismatch) && mismatch ? 'different source' : saved);
@@ -112,15 +133,67 @@ describe('Make app deploy', () => {
     it('plans the manifest offline without credentials or a client', async () => {
         const connect = vi.fn();
         const out = vi.fn();
-        expect(await runDeploy(['--', ...target], { env: {}, directory: source, connect, out })).toBe(0);
+        expect(await runDeploy(['--', ...target], { env: {}, directory: fixture(null), connect, out })).toBe(0);
         const lines = out.mock.calls.map(([line]) => line);
         expect(lines.filter((line: string) => line.endsWith('would create if missing'))).toHaveLength(12);
-        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(62);
+        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(63);
         expect(lines.filter((line: string) => line.startsWith('function '))).toEqual([]);
         expect(lines).toContain('connection oauth/scopes would set and read back');
+        expect(lines).toContain('connection oauth/common would set and read back');
         expect(lines).toContain('module makeApiCall/expect would set and read back');
         expect(lines).toContain('rpc listCategories/api would set and read back');
         expect(connect).not.toHaveBeenCalled();
+    });
+
+    it('requires the ignored OAuth Common data file before contacting the SDK on a live run', async () => {
+        const connect = vi.fn();
+        const out = vi.fn();
+        expect(await runDeploy(live, { env, directory: fixture(null), connect, out })).toBe(1);
+        expect(connect).not.toHaveBeenCalled();
+        expect(out).toHaveBeenCalledWith(`connection oauth/common file is missing or unreadable: ${commonFile}.`);
+    });
+
+    it.each([
+        ['malformed JSON', JSON.stringify(common).slice(0, -1)],
+        ['an array', JSON.stringify([common])],
+        ['a blank client ID', JSON.stringify({ ...common, clientId: ' ' })],
+        ['a non-string client secret', JSON.stringify({ ...common, clientSecret: 123 })],
+    ])('rejects %s in OAuth Common data without printing file contents', async (_, commonSource) => {
+        const connect = vi.fn();
+        const out = vi.fn();
+        expect(await runDeploy(live, { env, directory: fixture(commonSource), connect, out })).toBe(1);
+        expect(connect).not.toHaveBeenCalled();
+        expect(out.mock.calls).toEqual([
+            [
+                `connection oauth/common needs a JSON object with non-empty string clientId and clientSecret in ${commonFile}.`,
+            ],
+        ]);
+    });
+
+    it.each([204, 404])('reports Common data as set when its readback returns HTTP %i', async (commonReadback) => {
+        const out = vi.fn();
+        const { requests } = mockSdk({ commonReadback });
+        expect(await runDeploy(live, { env, directory: fixture(), out })).toBe(0);
+        expect(requests.filter(({ path }) => path === commonPath).map(({ method }) => method)).toEqual([
+            'GET',
+            'PUT',
+            'GET',
+        ]);
+        expect(out).toHaveBeenCalledWith('connection oauth/common updated');
+        expect(out).toHaveBeenCalledWith('connection oauth/common readback: set, not readable');
+        expect(out).toHaveBeenCalledWith('Deployment completed with an unverified readback.');
+        expect(JSON.stringify(out.mock.calls)).not.toMatch(/fake-client-(?:id|secret)-never-log/);
+    });
+
+    it.each([
+        [{ failCommonWrite: true }, 'Make returned HTTP 400.'],
+        [{ mismatch: commonPath }, 'Readback differs from the source.'],
+    ] as const)('reports OAuth Common data errors without printing credentials', async (options, message) => {
+        const out = vi.fn();
+        mockSdk(options);
+        expect(await runDeploy(live, { env, directory: fixture(), out })).toBe(1);
+        expect(out).toHaveBeenCalledWith(`connection oauth/common failed. ${message}`);
+        expect(JSON.stringify(out.mock.calls)).not.toMatch(/fake-client-(?:id|secret)-never-log/);
     });
 
     it('creates missing components, persists both assigned connection names and only writes changed sections on rerun', async () => {
@@ -128,11 +201,8 @@ describe('Make app deploy', () => {
         const path = join(directory, manifestFile);
         const manifest = JSON.parse(readFileSync(path, 'utf8'));
         manifest.generalCodeFiles.common = 'app/common.json';
-        manifest.components.connection.oauth.codeFiles.common = 'connections/oauth/common.json';
         writeFileSync(path, JSON.stringify(manifest));
-        for (const file of [manifest.generalCodeFiles.common, manifest.components.connection.oauth.codeFiles.common]) {
-            writeFileSync(join(directory, file), '{"testOnly":true}');
-        }
+        writeFileSync(join(directory, manifest.generalCodeFiles.common), '{"testOnly":true}');
         const out = vi.fn();
         const { requests, components, sections } = mockSdk();
         expect(await runDeploy(live, { env, directory, out })).toBe(0);
@@ -162,7 +232,9 @@ describe('Make app deploy', () => {
             }
         }
         expect(sections.get('/api/v2/sdk/apps/shoplist-7utxuy/1/common')).toBe('{"testOnly":true}');
-        expect(sections.get('/api/v2/sdk/apps/connections/shoplist-7utxuy-oauth-34/common')).toBe('{"testOnly":true}');
+        expect(sections.get(commonPath)).toBe(JSON.stringify(common));
+        expect(out).toHaveBeenCalledWith('connection oauth/common updated');
+        expect(JSON.stringify(out.mock.calls)).not.toMatch(/fake-client-(?:id|secret)-never-log/);
         const saved = readFileSync(path, 'utf8');
         const [origin] = JSON.parse(saved).origins;
         expect(origin).toMatchObject({
@@ -177,6 +249,7 @@ describe('Make app deploy', () => {
             },
         });
         expect(saved).not.toContain(env.MAKE_API_KEY);
+        expect(saved).not.toMatch(/fake-client-(?:id|secret)-never-log/);
         const base = join(directory, 'app/base.iml.json');
         writeFileSync(base, `${readFileSync(base, 'utf8')}\n`);
         requests.length = 0;
@@ -186,6 +259,7 @@ describe('Make app deploy', () => {
             expect.objectContaining({ method: 'PUT', path: '/api/v2/sdk/apps/shoplist-7utxuy/1/base' }),
         ]);
         expect(out).toHaveBeenCalledWith('connection oauth unchanged');
+        expect(out).toHaveBeenCalledWith('connection oauth/common unchanged');
         expect(out).toHaveBeenCalledWith('module searchStores/expect unchanged');
     });
 
