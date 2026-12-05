@@ -1,15 +1,10 @@
 {
-    "temp": {
-        "path": "{{ifempty(parameters.url, '')}}",
-        "headerNames": "{{createJSON(map(ifempty(parameters.headers, emptyarray), 'key'))}}",
-        "headerValues": "{{join(map(ifempty(parameters.headers, emptyarray), 'value'), '')}}"
-    },
-    "condition": "{{length(temp.path) > 0 && length(temp.path) <= 500 && replace(temp.path, \"/^(?:\\\\/(?!(?:[.]|%2e){1,2}(?:\\\\/|$))(?:[a-z0-9._~!$&'()*+,;=:@-]|%(?![01][0-9a-f]|25|2f|5c|7f)[0-9a-f]{2})+)+\\\\/?$/i\", '') == '' && replace(temp.headerNames, \"/^\\\\[(?:\\\"[a-zA-Z0-9!#$%&'*+.^_`|~-]+\\\"(?:,\\\"[a-zA-Z0-9!#$%&'*+.^_`|~-]+\\\")*)?\\\\]$/\", '') == '' && replace(temp.headerNames, \"/\\\"(?:authorization|cookie|host|content-length|transfer-encoding|connection|upgrade|forwarded|__proto__|constructor|prototype|(?:proxy-|x-forwarded-)[^\\\"]*)\\\"/i\", '') == temp.headerNames && replace(temp.headerValues, \"/[\\\\r\\\\n]/g\", '') == temp.headerValues}}",
-    "url": "{{temp.path}}",
+    "url": "{{'https://api.shoplist.co/v1/' + replace(ifempty(parameters.url, ''), \"/^(?:[a-z][a-z0-9+.-]*:\\\\/\\\\/[^/?#]*)?\\\\/*/i\", '')}}",
     "method": "{{parameters.method}}",
     "encodeUrl": false,
     "headers": {
-        "{{...}}": "{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}"
+        "{{...}}": "{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}",
+        "authorization": "Bearer {{connection.accessToken}}"
     },
     "qs": {
         "{{...}}": "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}"

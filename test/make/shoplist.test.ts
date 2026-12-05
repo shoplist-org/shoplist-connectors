@@ -24,8 +24,6 @@ type Component = {
 type Request = {
     url: string;
     method: string;
-    condition?: string;
-    temp?: Record<string, string>;
     type?: string;
     headers?: Record<string, string>;
     qs?: Record<string, string>;
@@ -402,72 +400,60 @@ describe('Make Custom App', () => {
         expect(base.log.sanitize).toContain('request.headers.authorization');
     });
 
-    it('runs the universal request guard before merging custom headers with Base', () => {
+    it('sends normalized universal paths to the Shoplist API and inherits Base errors', () => {
         const request = readBlock<Request>(modules.makeApiCall, 'communication');
+        expect(request).not.toHaveProperty('condition');
+        expect(request).not.toHaveProperty('temp');
         expect(request).toMatchObject({
-            url: '{{temp.path}}',
             method: '{{parameters.method}}',
             type: 'json',
             body: '{{parameters.body}}',
-            headers: { '{{...}}': "{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}" },
             qs: { '{{...}}': "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}" },
             response: { output: { statusCode: '{{statusCode}}', headers: '{{headers}}', body: '{{body}}' } },
         });
-        const allowed = (url: string, headers?: { key: string; value: string }[]) => {
-            const temp = Object.fromEntries(
-                Object.entries(request.temp!).map(([key, expression]) => [
-                    key,
-                    evaluateIml(expression, {
-                        parameters: { url, headers },
-                        emptyarray: [],
-                        ifempty: (value: unknown, fallback: unknown) =>
-                            value == null || value === '' ? fallback : value,
-                        map: (entries: Record<string, string>[], name: string) => entries.map((entry) => entry[name]),
-                        join: (values: string[], separator: string) => values.join(separator),
-                        createJSON: JSON.stringify,
-                    }),
-                ]),
-            );
-            return evaluateIml<boolean>(request.condition!, { temp, length: (text: string) => text.length });
-        };
-        expect(allowed('/taxonomy')).toBe(true);
-        expect(allowed('/apps/judgeme%20reviews/stores/', [{ key: 'Idempotency-Key', value: 'review' }])).toBe(true);
-        for (const path of [
-            '',
-            'taxonomy',
-            'https://example.test/taxonomy',
-            '//example.test',
-            '/a/../taxonomy',
-            '/a/.%2E/taxonomy',
-            '/a%2fb',
-            '/a%5cb',
-            '/a%00b',
-            '/a%252fb',
-            '/a//b',
-            '/a?b',
-            '/a#b',
-            '/a\n',
-            `/${'a'.repeat(500)}`,
+        expect(request.response).not.toHaveProperty('error');
+        const base = readJson<{ baseUrl: string; response: { error: { message: string } } }>(
+            new URL(manifest.generalCodeFiles.base, app),
+        );
+        expect(base.response.error.message).toContain('{{statusCode}}');
+        for (const [input, path] of [
+            ['/taxonomy', '/taxonomy'],
+            ['taxonomy', '/taxonomy'],
+            ['https://example.test/taxonomy', '/taxonomy'],
+            ['//example.test/taxonomy', '/example.test/taxonomy'],
+            ['/mistyped-route', '/mistyped-route'],
         ]) {
-            expect(allowed(path), JSON.stringify(path)).toBe(false);
+            const url = evaluateIml<string>(request.url, {
+                parameters: { url: input },
+                ifempty: (value: string, fallback: string) => value || fallback,
+            });
+            expect(new URL(url).origin, input).toBe(SHOPLIST_API_URL);
+            expect(url, input).toBe(base.baseUrl + path);
         }
-        for (const key of [
-            'aUtHoRiZaTiOn',
-            'Host',
-            'X-Forwarded-Host',
-            'Proxy-Authorization',
-            '__proto__',
-            'Header,Name',
-        ]) {
-            expect(
-                allowed('/taxonomy', [
-                    { key: 'Accept', value: 'application/json' },
-                    { key, value: 'example' },
-                ]),
-                key,
-            ).toBe(false);
-        }
-        expect(allowed('/taxonomy', [{ key: 'X-Test', value: 'one\r\ntwo' }])).toBe(false);
+    });
+
+    it('writes connection authorization after the universal custom headers', () => {
+        const request = readBlock<Request>(modules.makeApiCall, 'communication');
+        const [[spreadKey, spread], [credentialName, credential]] = Object.entries(request.headers!);
+        expect(spreadKey).toBe('{{...}}');
+        expect(spread).toBe("{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}");
+        expect(credentialName).toBe('authorization');
+        const custom = evaluateIml<Record<string, string>>(spread, {
+            parameters: {
+                headers: [
+                    { key: 'Authorization', value: 'Bearer user-supplied' },
+                    { key: 'Idempotency-Key', value: 'review' },
+                ],
+            },
+            emptyarray: [],
+            ifempty: (value: unknown, fallback: unknown) => value ?? fallback,
+            toCollection: (entries: Record<string, string>[], key: string, value: string) =>
+                Object.fromEntries(entries.map((entry) => [entry[key], entry[value]])),
+        });
+        const effective = new Headers(custom);
+        effective.set(credentialName, credential);
+        expect(effective.get('authorization')).toBe('Bearer {{connection.accessToken}}');
+        expect(effective.get('idempotency-key')).toBe('review');
     });
 
     it.each([

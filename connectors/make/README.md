@@ -18,7 +18,7 @@ Find stores, Count stores, and Find stores using an app have structured fields, 
 
 Search modules follow Shoplist cursors and emit a bundle for each result, up to **Limit**. Set **Cursor** to resume a search with the same inputs.
 
-For **Make an API Call**, enter a path relative to `https://api.shoplist.co/v1`, such as `/taxonomy`. Enter query parameters in their own fields. For OAuth access to `/usage`, create a connection with `usage:read` under **Additional scopes** using a Shoplist partner client allowed to request that scope.
+For **Make an API Call**, enter a path relative to `https://api.shoplist.co/v1`, such as `/taxonomy`. Enter query parameters in their own fields. The module sends the path to the Shoplist API and shows its errors for invalid routes. The connection supplies the Authorization header even if you enter one. For OAuth access to `/usage`, create a connection with `usage:read` under **Additional scopes** using a Shoplist partner client allowed to request that scope.
 
 See the [repository README](../../README.md#set-up-the-make-custom-app) for setup and approved deployment.
 
