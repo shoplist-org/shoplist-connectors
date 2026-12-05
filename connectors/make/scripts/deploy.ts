@@ -89,7 +89,10 @@ type Target = { app: string; version: number };
 type Log = (line: string) => void;
 type Sdk = Make['sdk'];
 type DeployClient = {
-    apps: Pick<Sdk['apps'], 'get' | 'getSection' | 'setSection' | 'getCommon' | 'setCommon' | 'getDocs' | 'setDocs'>;
+    apps: Pick<
+        Sdk['apps'],
+        'get' | 'getSection' | 'setSection' | 'getCommon' | 'setCommon' | 'getDocs' | 'setDocs' | 'setIcon'
+    >;
     connections: Pick<
         Sdk['connections'],
         'list' | 'get' | 'create' | 'update' | 'getSection' | 'setSection' | 'getCommon' | 'setCommon'
@@ -242,7 +245,11 @@ function loadProject(directory: string, live = false) {
             `module ${item.local} needs a supported type and description.`,
         );
     }
-    return { manifest, manifestPath, plan };
+    // The app icon is the Shoplist bag mark from the web app (apps/web/app/icon0.svg in keat), white on transparent.
+    const iconPath = join(root, 'assets', 'icon.png');
+    check(realpathSync(iconPath) === iconPath, 'Make app icon must be a regular project file at assets/icon.png.');
+    const icon = new Uint8Array(readFileSync(iconPath));
+    return { manifest, manifestPath, plan, icon };
 }
 
 type Project = ReturnType<typeof loadProject>;
@@ -322,6 +329,11 @@ async function upload(
             'Make did not confirm the exact app and version are private.',
         );
         return 'unchanged';
+    });
+    // Make renders the icon on read, so its bytes cannot be compared; upload it on every run instead.
+    await step('app icon', async () => {
+        await apps.setIcon(app, version, project.icon);
+        return 'updated';
     });
     const mapping = originMapping(project.manifest, { app, version }, zone);
     const nameOf = new Map<string, string>();
