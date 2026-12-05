@@ -116,7 +116,9 @@ export class ShoplistClient {
     private readonly token: ShoplistClientOptions['token'];
 
     constructor({ token, baseUrl = SHOPLIST_API_URL, fetch: fetcher, sleep, maxRetries = 2 }: ShoplistClientOptions) {
-        this.baseUrl = baseUrl.replace(/\/+$/, '');
+        let end = baseUrl.length;
+        while (end > 0 && baseUrl[end - 1] === '/') end -= 1;
+        this.baseUrl = baseUrl.slice(0, end);
         this.fetcher = fetcher ?? (async (url, options) => fetch(url, options));
         this.sleep = sleep;
         this.maxRetries = Math.min(2, maxRetries);
