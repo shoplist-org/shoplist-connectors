@@ -172,6 +172,9 @@ importers:
       '@apify/eslint-config':
         specifier: 2.0.6
         version: 2.0.6(@eslint/js@9.39.5)(@typescript-eslint/utils@8.74.0(eslint@9.39.5(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(eslint@9.39.5(supports-color@10.2.2))(supports-color@10.2.2)(typescript-eslint@8.74.0(eslint@9.39.5(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))
+      '@makehq/sdk':
+        specifier: 1.8.1
+        version: 1.8.1
       '@shoplist/api-client':
         specifier: workspace:*
         version: link:packages/client
@@ -1535,6 +1538,10 @@ packages:
 
   '@lezer/lr@1.4.13':
     resolution: {integrity: sha512-Ez6qF9rXdnR/7hTcA6kHq1uTcPV+17hyUFjiHBVYNi0a81TgbkC0SwiNvxcuUMkvX7phuhTHo+QAXh9L2kjGdg==}
+
+  '@makehq/sdk@1.8.1':
+    resolution: {integrity: sha512-KWTrl8dxjRx3BdEiwnaNsRoGdchfplmJECdhiOpdE1GA4tzmMjEIjUBBMXyFIbX+N8/pdpPblz8cd1IljTJvng==}
+    engines: {node: '>=20'}
 
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
@@ -7294,6 +7301,8 @@ snapshots:
   '@lezer/lr@1.4.13':
     dependencies:
       '@lezer/common': 1.5.7
+
+  '@makehq/sdk@1.8.1': {}
 
   '@marijn/find-cluster-break@1.0.4': {}
 

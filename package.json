@@ -15,6 +15,7 @@
         "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json && pnpm --filter n8n-nodes-shoplist typecheck",
         "test": "pnpm check:types && pnpm check:make && vitest run",
         "check:make": "tsx connectors/make/scripts/generate.mjs --check && node connectors/make/scripts/validate-editor.mjs",
+        "deploy:make": "tsx connectors/make/scripts/deploy.ts",
         "generate:make": "tsx connectors/make/scripts/generate.mjs",
         "check:types": "node packages/client/scripts/openapi.mjs check",
         "generate:types": "node packages/client/scripts/openapi.mjs generate",
@@ -25,6 +26,7 @@
     },
     "devDependencies": {
         "@apify/eslint-config": "2.0.6",
+        "@makehq/sdk": "1.8.1",
         "@shoplist/api-client": "workspace:*",
         "@types/node": "22.20.7",
         "ajv": "8.20.0",

@@ -8,6 +8,7 @@
     },
     "include": [
         "packages/client/**/*.ts",
+        "connectors/make/scripts/**/*.ts",
         "connectors/n8n/**/*.ts",
         "connectors/zapier/**/*.ts",
         "vitest.config.ts",
