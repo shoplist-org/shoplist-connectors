@@ -22,7 +22,10 @@ function fixture() {
     }
     // Fixtures start from a fresh Make app, so drop the repo's recorded upload mapping.
     const manifestPath = join(directory, manifestFile);
-    writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), origins: [] }, null, 4));
+    writeFileSync(
+        manifestPath,
+        JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), origins: [] }, null, 4),
+    );
     return directory;
 }
 
