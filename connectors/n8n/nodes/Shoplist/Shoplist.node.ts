@@ -12,7 +12,7 @@ import {
     revealIdempotencyKey,
 } from '@shoplist/api-client';
 import type { SearchStoresInput, StoreFilterFields } from '@shoplist/api-client';
-import { NodeConnectionTypes, NodeOperationError, UserError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError, UserError, sleep } from 'n8n-workflow';
 import type {
     IDataObject,
     IExecuteFunctions,
@@ -26,6 +26,40 @@ import { properties } from './description.js';
 
 const searchPageSize = 100;
 const enrichmentBatchSize = 100;
+
+function createClient(context: IExecuteFunctions | ILoadOptionsFunctions) {
+    return new ShoplistClient({
+        async fetch(url, { method, headers, body }) {
+            const response: {
+                statusCode: number;
+                headers: Record<string, string | string[] | undefined>;
+                body: string;
+            } = await context.helpers.httpRequestWithAuthentication.call(context, 'shoplistApi', {
+                url,
+                method,
+                headers: { ...headers },
+                body,
+                encoding: 'text',
+                disableFollowRedirect: true,
+                returnFullResponse: true,
+                ignoreHttpStatusErrors: true,
+            });
+            const responseHeaders = new Map(
+                Object.entries(response.headers).map(([name, value]) => [
+                    name.toLowerCase(),
+                    Array.isArray(value) ? value.join(', ') : value,
+                ]),
+            );
+            return {
+                ok: response.statusCode >= 200 && response.statusCode < 300,
+                status: response.statusCode,
+                headers: { get: (name) => responseHeaders.get(name.toLowerCase()) ?? null },
+                json: async () => JSON.parse(response.body) as unknown,
+            };
+        },
+        sleep,
+    });
+}
 
 function resultLimit(value: unknown, maximum: number, fallback: number) {
     const limit = Number(value ?? fallback);
@@ -156,16 +190,14 @@ export class Shoplist implements INodeType {
     methods = {
         loadOptions: {
             async listCategories(this: ILoadOptionsFunctions) {
-                const { apiKey } = await this.getCredentials<{ apiKey: string }>('shoplistApi');
-                const { body } = await new ShoplistClient({ token: apiKey.trim() }).getTaxonomy();
+                const { body } = await createClient(this).getTaxonomy();
                 return body.data.categories.map(({ label, value }) => ({ name: label, value }));
             },
         },
     };
 
     async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
-        const { apiKey } = await this.getCredentials<{ apiKey: string }>('shoplistApi');
-        const client = new ShoplistClient({ token: apiKey.trim() });
+        const client = createClient(this);
         const items = this.getInputData();
         const output: INodeExecutionData[] = [];
 

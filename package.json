@@ -10,6 +10,7 @@
     "scripts": {
         "lint": "eslint . && pnpm format:check",
         "lint:n8n": "pnpm --filter n8n-nodes-shoplist lint",
+        "scan:n8n": "pnpm --filter n8n-nodes-shoplist scan",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json && pnpm --filter n8n-nodes-shoplist typecheck",

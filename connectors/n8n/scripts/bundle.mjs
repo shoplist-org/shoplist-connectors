@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises';
+import { copyFile, unlink } from 'node:fs/promises';
 
 import { build } from 'esbuild';
 
@@ -16,3 +16,4 @@ await build({
 
 const codexPath = 'nodes/Shoplist/Shoplist.node.json';
 await copyFile(codexPath, `dist/${codexPath}`);
+await unlink('dist/nodes/Shoplist/description.js');

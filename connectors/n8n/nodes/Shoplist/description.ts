@@ -40,7 +40,7 @@ export const properties: INodeProperties[] = [
         displayOptions: { show: { resource: ['store'] } },
         options: [
             {
-                name: 'Count Stores',
+                name: 'Count',
                 value: 'count',
                 action: 'Count stores',
                 description: actionDescriptions.countStores,
@@ -51,14 +51,14 @@ export const properties: INodeProperties[] = [
                 action: 'Enrich domains',
                 description: actionDescriptions.enrichDomains,
             },
-            { name: 'Find Store', value: 'get', action: 'Find store', description: actionDescriptions.findStore },
-            { name: 'Find Stores', value: 'search', action: 'Find stores', description: actionDescriptions.findStores },
+            { name: 'Find', value: 'get', action: 'Find store', description: actionDescriptions.findStore },
             {
-                name: 'Find Stores Using App',
+                name: 'Find Using App',
                 value: 'appStores',
                 action: 'Find stores using app',
                 description: actionDescriptions.findAppStores,
             },
+            { name: 'Search', value: 'search', action: 'Find stores', description: actionDescriptions.findStores },
         ],
         default: 'search',
     },
@@ -68,7 +68,7 @@ export const properties: INodeProperties[] = [
         type: 'options',
         noDataExpression: true,
         displayOptions: { show: { resource: ['app'] } },
-        options: [{ name: 'Find App', value: 'get', action: 'Find app', description: actionDescriptions.findApp }],
+        options: [{ name: 'Find', value: 'get', action: 'Find app', description: actionDescriptions.findApp }],
         default: 'get',
     },
     {
@@ -79,16 +79,16 @@ export const properties: INodeProperties[] = [
         displayOptions: { show: { resource: ['contact'] } },
         options: [
             {
-                name: 'Find Contacts',
-                value: 'search',
-                action: 'Find contacts',
-                description: actionDescriptions.findContacts,
-            },
-            {
-                name: 'Reveal Contacts',
+                name: 'Reveal',
                 value: 'reveal',
                 action: 'Reveal contacts',
                 description: actionDescriptions.revealContacts,
+            },
+            {
+                name: 'Search',
+                value: 'search',
+                action: 'Find contacts',
+                description: actionDescriptions.findContacts,
             },
         ],
         default: 'search',

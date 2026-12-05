@@ -27,6 +27,7 @@ jobs:
             # Lint resolves @shoplist/api-client from its build output.
             - run: pnpm build:n8n
             - run: pnpm lint:n8n
+            - run: pnpm scan:n8n
             - name: Check the tag matches the package version
               run: |
                   version=$(node -p "require('./connectors/n8n/package.json').version")
