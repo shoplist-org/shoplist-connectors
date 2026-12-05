@@ -31,7 +31,7 @@
             "cursors": "{{add(ifempty(temp.cursors, parseJSON('[]')), body.next_cursor)}}"
         },
         "iterate": "{{body.data}}",
-        "output": "{{parseShoplistDates(item, 'first_recorded_at,last_checked_at,apps.items.*.first_detected_at,contact_channels.checked_at')}}",
+        "output": "{{set(set(set(item, 'first_recorded_at', if(item.first_recorded_at, parseDate(item.first_recorded_at), item.first_recorded_at)), 'last_checked_at', if(item.last_checked_at, parseDate(item.last_checked_at), item.last_checked_at)), 'contact_channels', if(item.contact_channels, set(item.contact_channels, 'checked_at', if(item.contact_channels.checked_at, parseDate(item.contact_channels.checked_at), item.contact_channels.checked_at)), item.contact_channels))}}",
         "limit": "{{parameters.limit}}"
     }
 }

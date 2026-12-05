@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 import { partnerOAuth, SHOPLIST_API_URL, storeBooleanFields, storeListFields } from '@shoplist/api-client';
@@ -24,6 +24,8 @@ type Component = {
 type Request = {
     url: string;
     method: string;
+    condition?: string;
+    temp?: Record<string, string>;
     type?: string;
     headers?: Record<string, string>;
     qs?: Record<string, string>;
@@ -39,6 +41,7 @@ type Field = {
     options?: { value: string }[] | string;
     multiple?: boolean;
     validate?: Record<string, string | number>;
+    spec?: Field[] | { spec: Field[] };
 };
 type OpenApiOperation = {
     operationId: string;
@@ -88,12 +91,31 @@ const operationIds = {
     findAppStores: 'listAppStores',
 };
 
-function appFunction<T>(name: string): T {
-    const file = new URL(manifest.components.function[name].codeFiles.code, app);
-    return runInNewContext(`${readFileSync(file, 'utf8')}\n${name}`, { Date }, { filename: file.pathname }) as T;
+// Models the JavaScript-compatible expressions under test, without using Make's runtime.
+function evaluateIml<T>(expression: string, values: Record<string, unknown>): T {
+    expect(expression).toMatch(/^\{\{.*\}\}$/);
+    return runInNewContext(expression.slice(2, -2), {
+        replace: (text: string, regex: string, replacement: string) => {
+            const end = regex.lastIndexOf('/');
+            return text.replace(new RegExp(regex.slice(1, end), regex.slice(end + 1)), replacement);
+        },
+        ...values,
+    }) as T;
 }
 
 describe('Make Custom App', () => {
+    it('ships no custom IML functions or references', () => {
+        expect(manifest.components.function).toEqual({});
+        expect(existsSync(new URL('functions/', app))).toBe(false);
+        for (const file of readdirSync(app, { encoding: 'utf8', recursive: true })) {
+            if (!file.startsWith('.') && /\.(?:json|[cm]?[jt]s|md)$/.test(file)) {
+                expect(readFileSync(new URL(file, app), 'utf8'), file).not.toMatch(
+                    /shoplistBase64Url|shoplistApiRequest|parseShoplistDates/,
+                );
+            }
+        }
+    });
+
     it('exposes eight named operations and one universal module with both connection choices', () => {
         expect(manifest.origins).toEqual([]);
         expect(Object.keys(modules).sort()).toEqual([...Object.keys(operationIds), 'makeApiCall'].sort());
@@ -205,7 +227,7 @@ describe('Make Custom App', () => {
         expect(response).toMatchObject({
             temp: { remaining: '{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}' },
             iterate: '{{body.data}}',
-            output: moduleName === 'findContacts' ? '{{item}}' : expect.stringContaining('parseShoplistDates(item, '),
+            output: moduleName === 'findContacts' ? '{{item}}' : expect.stringContaining('parseDate(item.'),
             limit: '{{parameters.limit}}',
         });
     });
@@ -305,14 +327,19 @@ describe('Make Custom App', () => {
                 redirect_uri: '{{oauth.makeRedirectUri}}',
                 scope: "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
                 code_challenge_method: 'S256',
-                code_challenge: "{{shoplistBase64Url(sha256(temp.code_verifier, 'base64'))}}",
+                code_challenge: expect.stringContaining("sha256(temp.code_verifier, 'base64')"),
             },
         });
         expect(oauth.authorize.temp.code_verifier).toBe('{{uuid}}{{uuid}}');
-        const toBase64Url = appFunction<(value: string) => string>('shoplistBase64Url');
-        const digest = createHash('sha256').update('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk').digest('base64');
-        expect(toBase64Url(digest)).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
-        expect(toBase64Url('+/+/==')).toBe('-_-_');
+        const challenge = oauth.authorize.qs!.code_challenge;
+        const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+        expect(
+            evaluateIml(challenge, {
+                temp: { code_verifier: verifier },
+                sha256: (value: string, encoding: 'base64') => createHash('sha256').update(value).digest(encoding),
+            }),
+        ).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+        expect(evaluateIml(challenge, { temp: {}, sha256: () => '+/+/==' })).toBe('-_-_');
         for (const request of [oauth.token, oauth.refresh]) {
             expect(request).toMatchObject({
                 url: partnerOAuth.tokenUrl,
@@ -378,65 +405,118 @@ describe('Make Custom App', () => {
     it('runs the universal request guard before merging custom headers with Base', () => {
         const request = readBlock<Request>(modules.makeApiCall, 'communication');
         expect(request).toMatchObject({
-            url: '{{temp.request.path}}',
-            temp: { request: '{{shoplistApiRequest(parameters.url, parameters.headers)}}' },
-            headers: { '{{...}}': '{{temp.request.headers}}' },
+            url: '{{temp.path}}',
+            method: '{{parameters.method}}',
+            type: 'json',
+            body: '{{parameters.body}}',
+            headers: { '{{...}}': "{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}" },
+            qs: { '{{...}}': "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}" },
             response: { output: { statusCode: '{{statusCode}}', headers: '{{headers}}', body: '{{body}}' } },
         });
-        const prepare =
-            appFunction<(path: string, pairs?: { key: string; value: string }[]) => unknown>('shoplistApiRequest');
-        expect(prepare('/taxonomy')).toEqual({ path: '/taxonomy', headers: {} });
-        expect(prepare('/apps/judgeme/stores', [{ key: 'Idempotency-Key', value: 'review' }])).toEqual({
-            path: '/apps/judgeme/stores',
-            headers: { 'idempotency-key': 'review' },
-        });
-        expect(() => prepare('https://example.test/taxonomy')).toThrow('Enter a relative Shoplist API path');
-        expect(() => prepare('/../taxonomy')).toThrow('Enter a relative Shoplist API path');
-        expect(() => prepare('/taxonomy', [{ key: 'Authorization', value: 'example' }])).toThrow(
-            'Use the Shoplist connection for authentication and leave routing headers unset.',
+        const allowed = (url: string, headers?: { key: string; value: string }[]) => {
+            const temp = Object.fromEntries(
+                Object.entries(request.temp!).map(([key, expression]) => [
+                    key,
+                    evaluateIml(expression, {
+                        parameters: { url, headers },
+                        emptyarray: [],
+                        ifempty: (value: unknown, fallback: unknown) =>
+                            value == null || value === '' ? fallback : value,
+                        map: (entries: Record<string, string>[], name: string) => entries.map((entry) => entry[name]),
+                        join: (values: string[], separator: string) => values.join(separator),
+                        createJSON: JSON.stringify,
+                    }),
+                ]),
+            );
+            return evaluateIml<boolean>(request.condition!, { temp, length: (text: string) => text.length });
+        };
+        expect(allowed('/taxonomy')).toBe(true);
+        expect(allowed('/apps/judgeme%20reviews/stores/', [{ key: 'Idempotency-Key', value: 'review' }])).toBe(true);
+        for (const path of [
+            '',
+            'taxonomy',
+            'https://example.test/taxonomy',
+            '//example.test',
+            '/a/../taxonomy',
+            '/a/.%2E/taxonomy',
+            '/a%2fb',
+            '/a%5cb',
+            '/a%00b',
+            '/a%252fb',
+            '/a//b',
+            '/a?b',
+            '/a#b',
+            '/a\n',
+            `/${'a'.repeat(500)}`,
+        ]) {
+            expect(allowed(path), JSON.stringify(path)).toBe(false);
+        }
+        for (const key of [
+            'aUtHoRiZaTiOn',
+            'Host',
+            'X-Forwarded-Host',
+            'Proxy-Authorization',
+            '__proto__',
+            'Header,Name',
+        ]) {
+            expect(
+                allowed('/taxonomy', [
+                    { key: 'Accept', value: 'application/json' },
+                    { key, value: 'example' },
+                ]),
+                key,
+            ).toBe(false);
+        }
+        expect(allowed('/taxonomy', [{ key: 'X-Test', value: 'one\r\ntwo' }])).toBe(false);
+    });
+
+    it.each([
+        ['searchStores', 'item'],
+        ['findAppStores', 'item'],
+        ['getStore', 'body.data'],
+    ])('parses only fixed store dates in %s', (key, source) => {
+        const { output } = readBlock<Request>(modules[key], 'communication').response;
+        expect((output as string).match(/parseDate\([^)]+\)/g)).toEqual(
+            ['first_recorded_at', 'last_checked_at', 'contact_channels.checked_at'].map(
+                (path) => `parseDate(${source}.${path})`,
+            ),
         );
-        expect(() => prepare('/taxonomy', [{ key: 'Host', value: 'example.test' }])).toThrow(
-            'Use the Shoplist connection for authentication and leave routing headers unset.',
+        expect(output).toContain(`if(${source}.contact_channels, set(${source}.contact_channels,`);
+        expect(output).toContain(
+            `if(${source}.last_checked_at, parseDate(${source}.last_checked_at), ${source}.last_checked_at)`,
         );
     });
 
-    it('converts generated nested date paths and preserves missing fields and other values', () => {
-        const output = readBlock<Request>(modules.enrichDomains, 'communication').response.output as string;
-        const paths = output.match(/^{{parseShoplistDates\(body, '([^']+)'\)}}$/)?.[1];
-        expect(paths?.split(',').sort()).toEqual([
-            'data.*.store.apps.items.*.first_detected_at',
-            'data.*.store.contact_channels.checked_at',
-            'data.*.store.first_recorded_at',
-            'data.*.store.last_checked_at',
-        ]);
-        const parseDates = appFunction<(bundle: object, dates: string) => unknown>('parseShoplistDates');
-        const bundle = {
-            data: [
-                { store: null },
-                {
-                    store: {
-                        first_recorded_at: '2026-10-29T09:15:30Z',
-                        last_checked_at: null,
-                        apps: { items: [{ first_detected_at: '2026-11-01T01:30:00-07:00', installed: false }] },
-                        company: { funding: { latest_on: '2026-10-29' } },
-                    },
-                },
-            ],
-            count: 0,
-        };
-        expect(parseDates(bundle, paths!)).toEqual({
-            ...bundle,
-            data: [
-                { store: null },
-                {
-                    store: {
-                        ...bundle.data[1].store,
-                        first_recorded_at: new Date('2026-10-29T09:15:30Z'),
-                        apps: { items: [{ first_detected_at: new Date('2026-11-01T08:30:00Z'), installed: false }] },
-                    },
-                },
-            ],
-        });
-        expect(bundle.data[1].store?.first_recorded_at).toBe('2026-10-29T09:15:30Z');
+    it('parses the count timestamp and keeps date interfaces for timestamps inside arrays', () => {
+        const countOutput = readBlock<Request>(modules.countStores, 'communication').response.output;
+        expect(countOutput).toContain('parseDate(body.data.counted_at)');
+        expect(readBlock<Request>(modules.enrichDomains, 'communication').response.output).toBe('{{body}}');
+        const interfaceFields = readBlock<Field[]>(modules.enrichDomains, 'interface');
+        const data = interfaceFields.find(({ name }) => name === 'data')!;
+        const store = (data.spec as { spec: Field[] }).spec.find(({ name }) => name === 'store')!;
+        expect(store.spec).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ name: 'first_recorded_at', type: 'date' }),
+                expect.objectContaining({ name: 'last_checked_at', type: 'date' }),
+                expect.objectContaining({
+                    name: 'contact_channels',
+                    spec: expect.arrayContaining([expect.objectContaining({ name: 'checked_at', type: 'date' })]),
+                }),
+                expect.objectContaining({
+                    name: 'apps',
+                    spec: expect.arrayContaining([
+                        expect.objectContaining({
+                            name: 'items',
+                            type: 'array',
+                            spec: expect.objectContaining({
+                                spec: expect.arrayContaining([
+                                    expect.objectContaining({ name: 'first_detected_at', type: 'date' }),
+                                ]),
+                            }),
+                        }),
+                    ]),
+                }),
+            ]),
+        );
     });
 });

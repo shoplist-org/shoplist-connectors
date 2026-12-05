@@ -41,7 +41,7 @@
     {
         "name": "headers",
         "label": "Headers",
-        "help": "The connection supplies the Authorization header.",
+        "help": "Use single-line values. The connection supplies authentication and Make handles routing headers.",
         "type": "array",
         "labels": {
             "add": "Add header"

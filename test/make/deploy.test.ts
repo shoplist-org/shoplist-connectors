@@ -9,7 +9,7 @@ import { runDeploy } from '../../connectors/make/scripts/deploy.js';
 
 const source = fileURLToPath(new URL('../../connectors/make/', import.meta.url));
 const target = ['--app', 'shoplist-7utxuy', '--app-version', '1'];
-const live = [...target, '--live', '--iml-enabled'];
+const live = [...target, '--live'];
 const env = { MAKE_API_KEY: 'fake-credential-never-log', MAKE_ZONE: 'us2.make.com' };
 const manifestFile = 'makecomapp.json';
 const directories: string[] = [];
@@ -17,7 +17,7 @@ const directories: string[] = [];
 function fixture() {
     const directory = mkdtempSync(join(tmpdir(), 'shoplist-make-deploy-'));
     directories.push(directory);
-    for (const name of [manifestFile, 'app', 'connections', 'functions', 'rpcs', 'modules']) {
+    for (const name of [manifestFile, 'app', 'connections', 'rpcs', 'modules']) {
         cpSync(join(source, name), join(directory, name), { recursive: true });
     }
     return directory;
@@ -108,8 +108,9 @@ describe('Make app deploy', () => {
         const out = vi.fn();
         expect(await runDeploy(['--', ...target], { env: {}, directory: source, connect, out })).toBe(0);
         const lines = out.mock.calls.map(([line]) => line);
-        expect(lines.filter((line: string) => line.endsWith('would create if missing'))).toHaveLength(15);
-        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(65);
+        expect(lines.filter((line: string) => line.endsWith('would create if missing'))).toHaveLength(12);
+        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(62);
+        expect(lines.filter((line: string) => line.startsWith('function '))).toEqual([]);
         expect(lines).toContain('connection oauth/scopes would set and read back');
         expect(lines).toContain('module makeApiCall/expect would set and read back');
         expect(lines).toContain('rpc listCategories/api would set and read back');
@@ -129,8 +130,9 @@ describe('Make app deploy', () => {
         const out = vi.fn();
         const { requests, components, sections } = mockSdk();
         expect(await runDeploy(live, { env, directory, out })).toBe(0);
-        expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(15);
-        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(67);
+        expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(12);
+        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(64);
+        expect(requests.some((request) => request.path.includes('/functions'))).toBe(false);
         expect(
             requests.find(
                 ({ method, body }) =>
@@ -198,9 +200,15 @@ describe('Make app deploy', () => {
     });
 
     it('requires confirmation of custom IML function access before contacting the SDK', async () => {
+        const directory = fixture();
+        const path = join(directory, manifestFile);
+        const manifest = JSON.parse(readFileSync(path, 'utf8'));
+        manifest.components.function.fixture = { codeFiles: { code: 'fixture.js' } };
+        writeFileSync(path, JSON.stringify(manifest));
+        writeFileSync(join(directory, 'fixture.js'), 'function fixture() { return true; }');
         const { fetch } = mockSdk();
         const out = vi.fn();
-        expect(await runDeploy([...target, '--live'], { env, directory: fixture(), out })).toBe(1);
+        expect(await runDeploy(live, { env, directory, out })).toBe(1);
         expect(fetch).not.toHaveBeenCalled();
         expect(out).toHaveBeenCalledWith(expect.stringContaining('--iml-enabled'));
     });

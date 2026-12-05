@@ -6,6 +6,6 @@
         "include": "{{if(length(parameters.include) > 0, join(parameters.include, ','), undefined)}}"
     },
     "response": {
-        "output": "{{parseShoplistDates(body, 'data.first_recorded_at,data.last_checked_at,data.apps.items.*.first_detected_at,data.contact_channels.checked_at')}}"
+        "output": "{{set(body, 'data', if(body.data, set(set(set(body.data, 'first_recorded_at', if(body.data.first_recorded_at, parseDate(body.data.first_recorded_at), body.data.first_recorded_at)), 'last_checked_at', if(body.data.last_checked_at, parseDate(body.data.last_checked_at), body.data.last_checked_at)), 'contact_channels', if(body.data.contact_channels, set(body.data.contact_channels, 'checked_at', if(body.data.contact_channels.checked_at, parseDate(body.data.contact_channels.checked_at), body.data.contact_channels.checked_at)), body.data.contact_channels)), body.data))}}"
     }
 }
