@@ -121,7 +121,10 @@ function mockSdk({
             }
             if (path.endsWith('/common'))
                 return new Response(saved, { headers: { 'content-type': 'application/json' } });
-            return new Response(path.endsWith(mismatch) && mismatch ? 'different source' : saved);
+            if (path.endsWith(mismatch) && mismatch) return new Response('different source');
+            // Make stores groups as parsed JSON and returns them re-serialized with tabs.
+            if (path.endsWith('/groups')) return new Response(JSON.stringify(JSON.parse(saved), null, '\t'));
+            return new Response(saved);
         }
         return new Response(null, { status: 404 });
     });
@@ -270,6 +273,7 @@ describe('Make app deploy', () => {
         expect(out).toHaveBeenCalledWith('connection oauth unchanged');
         expect(out).toHaveBeenCalledWith('connection oauth/common unchanged');
         expect(out).toHaveBeenCalledWith('module searchStores/expect unchanged');
+        expect(out).toHaveBeenCalledWith('app/groups unchanged');
     });
 
     it('fails and stops when a section does not read back exactly', async () => {
