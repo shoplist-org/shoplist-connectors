@@ -119,6 +119,15 @@ function bindingsMatch(current: SDKModule | SDKRPC, desired: Bindings) {
     );
 }
 
+function sameJson(saved: unknown, wanted: unknown) {
+    if (typeof saved !== 'string' || typeof wanted !== 'string') return isDeepStrictEqual(saved, wanted);
+    try {
+        return isDeepStrictEqual(JSON.parse(saved), JSON.parse(wanted));
+    } catch {
+        return false;
+    }
+}
+
 async function readIfPresent<T>(read: () => Promise<T>): Promise<T | undefined> {
     try {
         const value = await read();
@@ -313,11 +322,17 @@ async function upload(
         }
     }
 
-    async function section<T>(label: string, source: T, read: () => Promise<T>, write: (body: T) => Promise<unknown>) {
+    async function section<T>(
+        label: string,
+        source: T,
+        read: () => Promise<T>,
+        write: (body: T) => Promise<unknown>,
+        same: (saved: T | undefined, wanted: T) => boolean = isDeepStrictEqual,
+    ) {
         await step(label, async () => {
-            if (isDeepStrictEqual(await readIfPresent(read), source)) return 'unchanged';
+            if (same(await readIfPresent(read), source)) return 'unchanged';
             await write(source);
-            check(isDeepStrictEqual(await read(), source), 'Readback differs from the source.');
+            check(same(await read(), source), 'Readback differs from the source.');
             return 'updated';
         });
     }
@@ -494,6 +509,8 @@ async function upload(
                 source,
                 async () => apps.getSection(app, version, name),
                 async (body) => apps.setSection(app, version, name, body),
+                // Make parses groups and returns them re-serialized, so compare their JSON values.
+                name === 'groups' ? sameJson : isDeepStrictEqual,
             );
         }
     }
