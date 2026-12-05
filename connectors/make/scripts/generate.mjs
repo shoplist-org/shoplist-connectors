@@ -459,14 +459,7 @@ saveModule(
 );
 
 const universal = modules.makeApiCall.codeFiles;
-// A full URL bypasses Base. Also reject path segments a URL parser could normalize outside /v1.
-const relativePath =
-    /^(?:\/(?!(?:[.]|%2e){1,2}(?:\/|$))(?:[a-z0-9._~!$&'()*+,;=:@-]|%(?![01][0-9a-f]|25|2f|5c|7f)[0-9a-f]{2})+)+\/?$/i;
-const headerName = /"[a-zA-Z0-9!#$%&'*+.^_`|~-]+"/.source;
-const headerNames = new RegExp(String.raw`^\[(?:${headerName}(?:,${headerName})*)?\]$`);
-const reservedHeader =
-    /"(?:authorization|cookie|host|content-length|transfer-encoding|connection|upgrade|forwarded|__proto__|constructor|prototype|(?:proxy-|x-forwarded-)[^"]*)"/i;
-const suppliedHeaders = 'ifempty(parameters.headers, emptyarray)';
+const pathPrefix = /^(?:[a-z][a-z0-9+.-]*:\/\/[^/?#]*)?\/*/i;
 const pairField = (name, label, entryLabel, help) => ({
     name,
     label,
@@ -501,12 +494,7 @@ saveModule(
             default: 'GET',
             options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value })),
         },
-        pairField(
-            'headers',
-            'Headers',
-            'header',
-            'Use single-line values. The connection supplies authentication and Make handles routing headers.',
-        ),
+        pairField('headers', 'Headers', 'header', 'The connection supplies the Authorization header.'),
         pairField('qs', 'Query parameters', 'parameter', 'Enter names and values without URL encoding.'),
         {
             name: 'body',
@@ -516,23 +504,13 @@ saveModule(
         },
     ],
     {
-        temp: {
-            path: "{{ifempty(parameters.url, '')}}",
-            headerNames: `{{createJSON(map(${suppliedHeaders}, 'key'))}}`,
-            headerValues: `{{join(map(${suppliedHeaders}, 'value'), '')}}`,
-        },
-        condition: `{{${[
-            'length(temp.path) > 0',
-            'length(temp.path) <= 500',
-            `replace(temp.path, ${imlPattern(relativePath)}, '') == ''`,
-            `replace(temp.headerNames, ${imlPattern(headerNames)}, '') == ''`,
-            `replace(temp.headerNames, ${imlPattern(reservedHeader)}, '') == temp.headerNames`,
-            `replace(temp.headerValues, ${imlPattern(/[\r\n]/g)}, '') == temp.headerValues`,
-        ].join(' && ')}}}`,
-        url: '{{temp.path}}',
+        url: `{{'${partnerOAuth.resource}/' + replace(ifempty(parameters.url, ''), ${imlPattern(pathPrefix)}, '')}}`,
         method: '{{parameters.method}}',
         encodeUrl: false,
-        headers: { '{{...}}': `{{toCollection(${suppliedHeaders}, 'key', 'value')}}` },
+        headers: {
+            '{{...}}': "{{toCollection(ifempty(parameters.headers, emptyarray), 'key', 'value')}}",
+            authorization: 'Bearer {{connection.accessToken}}',
+        },
         qs: { '{{...}}': "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}" },
         type: 'json',
         body: '{{parameters.body}}',
