@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-shoplist",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Find Shopify stores, apps and contacts with Shoplist",
     "license": "MIT",
     "homepage": "https://shoplist.co/docs",

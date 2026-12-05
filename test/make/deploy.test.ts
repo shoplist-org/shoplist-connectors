@@ -20,7 +20,7 @@ const directories: string[] = [];
 function fixture(commonSource: string | null = JSON.stringify(common)) {
     const directory = mkdtempSync(join(tmpdir(), 'shoplist-make-deploy-'));
     directories.push(directory);
-    for (const name of [manifestFile, 'app', 'connections', 'rpcs', 'modules']) {
+    for (const name of [manifestFile, 'app', 'assets', 'connections', 'rpcs', 'modules']) {
         cpSync(join(source, name), join(directory, name), { recursive: true });
     }
     // Fixtures start from a fresh Make app, so drop the repo's recorded upload mapping.
@@ -207,7 +207,13 @@ describe('Make app deploy', () => {
         const { requests, components, sections } = mockSdk();
         expect(await runDeploy(live, { env, directory, out })).toBe(0);
         expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(12);
-        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(64);
+        // Every code section plus the app icon.
+        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(65);
+        expect(
+            requests.filter(
+                (request) => request.method === 'PUT' && request.path === '/api/v2/sdk/apps/shoplist-7utxuy/1/icon',
+            ),
+        ).toHaveLength(1);
         expect(requests.some((request) => request.path.includes('/functions'))).toBe(false);
         expect(
             requests.find(
@@ -256,6 +262,7 @@ describe('Make app deploy', () => {
         out.mockClear();
         expect(await runDeploy(live, { env, directory, out })).toBe(0);
         expect(requests.filter(({ method }) => method !== 'GET')).toEqual([
+            expect.objectContaining({ method: 'PUT', path: '/api/v2/sdk/apps/shoplist-7utxuy/1/icon' }),
             expect.objectContaining({ method: 'PUT', path: '/api/v2/sdk/apps/shoplist-7utxuy/1/base' }),
         ]);
         expect(out).toHaveBeenCalledWith('connection oauth unchanged');

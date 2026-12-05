@@ -47,3 +47,7 @@ The uploader verifies the app is private, creates missing components, checks met
 Keep the updated `origins` mapping in `makecomapp.json` for the next upload. It records the target and component IDs. The Make Apps Editor schema requires an `apikeyFile` field, so new origins include a placeholder path under `.secrets/`. The script uses that path only as manifest metadata.
 
 A failed create stops the deploy and leaves a mapping with `remote: null`. Inspect the target in Make before rerunning. If Make created the component, fill in its verified remote name. If you confirm the component is absent, remove the pending mapping to allow a new create. For an existing connection with a matching label and no mapping, verify its type and add its actual remote name to the origin. If a process ended abruptly and left `connectors/make/.artifacts/make-deploy.lock`, remove the lock after confirming the process has exited.
+
+## App icon
+
+`assets/icon.png` is the Shoplist bag mark (white on transparent, 512 by 512) from keat `apps/web/app/icon0.svg`. Make shows it on the app's black theme color. `pnpm deploy:make --live` uploads it on every run.
