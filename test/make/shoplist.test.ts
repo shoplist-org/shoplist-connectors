@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
-import { partnerOAuth, SHOPLIST_API_URL } from '@shoplist/api-client';
+import { partnerOAuth, SHOPLIST_API_URL, storeBooleanFields, storeListFields } from '@shoplist/api-client';
 import Ajv from 'ajv';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +14,7 @@ function readJson<T = unknown>(file: URL): T {
 type CodeFiles = Record<string, string>;
 type Component = {
     label: string;
+    description?: string;
     moduleType?: string;
     connectionType?: string;
     connection?: string;
@@ -26,7 +27,7 @@ type Request = {
     type?: string;
     headers?: Record<string, string>;
     qs?: Record<string, string>;
-    body?: Record<string, string>;
+    body?: Record<string, string | Record<string, string>>;
     response: Record<string, unknown>;
     pagination?: Pick<Request, 'body' | 'headers'> & { condition: string };
     log?: { sanitize: string[] };
@@ -35,7 +36,8 @@ type Field = {
     name: string;
     type: string;
     required?: boolean;
-    options?: { value: string }[];
+    options?: { value: string }[] | string;
+    multiple?: boolean;
     validate?: Record<string, string | number>;
 };
 type OpenApiOperation = {
@@ -58,10 +60,14 @@ type OpenApiOperation = {
 
 const manifest = readJson<{
     generalCodeFiles: { base: string };
-    components: { connection: Record<string, Component>; module: Record<string, Component> };
+    components: {
+        connection: Record<string, Component>;
+        module: Record<string, Component>;
+        rpc: Record<string, Component>;
+    };
     origins: unknown[];
 }>(new URL('makecomapp.json', app));
-const { connection, module: modules } = manifest.components;
+const { connection, module: modules, rpc } = manifest.components;
 const openapi = readJson<{ paths: Record<string, Record<string, OpenApiOperation>> }>(
     new URL('../../packages/client/openapi/v1.json', import.meta.url),
 );
@@ -71,11 +77,14 @@ function readBlock<T>(component: Component, block: string): T {
 }
 
 const operationIds = {
-    'Search Stores': 'searchStores',
-    'Get a Store': 'getStore',
+    'Find Stores': 'searchStores',
+    'Find Store': 'getStore',
     'Enrich Domains': 'enrichStores',
     'Count Stores': 'countStores',
-    'Get an App': 'getApp',
+    'Find App': 'getApp',
+    'Find Contacts': 'searchContacts',
+    'Reveal Contacts': 'revealContacts',
+    'Find Stores Using App': 'listAppStores',
 };
 
 describe('Make Custom App', () => {
@@ -95,7 +104,7 @@ describe('Make Custom App', () => {
 
         const parameterBlocks = ['staticParams', 'mappableParams', 'params', 'interface'];
         const scopeBlocks: Record<string, string> = { defaultScope: 'scope.json', scopeList: 'scopes.json' };
-        for (const component of [...Object.values(connection), ...Object.values(modules)]) {
+        for (const component of [...Object.values(connection), ...Object.values(modules), ...Object.values(rpc)]) {
             for (const [block, file] of Object.entries(component.codeFiles)) {
                 const communication = component.connectionType === 'oauth' ? 'api-oauth.json' : 'api.json';
                 const schema = parameterBlocks.includes(block)
@@ -106,7 +115,7 @@ describe('Make Custom App', () => {
         }
     });
 
-    it('exposes exactly the five requested modules with both connection choices', () => {
+    it('exposes the eight actions with both connection choices', () => {
         expect(
             Object.values(modules)
                 .map(({ label }) => label)
@@ -118,7 +127,9 @@ describe('Make Custom App', () => {
         for (const module of Object.values(modules)) {
             expect(module.connection).toBe('oauth');
             expect(module.altConnection).toBe('apiKey');
-            expect(module.moduleType).toBe(module.label === 'Search Stores' ? 'search' : 'action');
+            const searchLabels = ['Find Stores', 'Find Contacts', 'Find Stores Using App'];
+            expect(module.moduleType).toBe(searchLabels.includes(module.label) ? 'search' : 'action');
+            expect(module.description!.length).toBeLessThan(120);
             expect(Object.keys(module.codeFiles).sort()).toEqual(
                 ['staticParams', 'mappableParams', 'communication', 'interface'].sort(),
             );
@@ -138,8 +149,9 @@ describe('Make Custom App', () => {
         expect(operation?.operationId).toBe(operationId);
 
         const bodySchema = operation.requestBody?.content['application/json'].schema;
-        const bodyKeys = Object.keys(bodySchema?.properties ?? {}).sort();
-        expect(Object.keys(request.body ?? {}).sort()).toEqual(bodyKeys);
+        const bodyKeys = Object.keys(request.body ?? {}).sort();
+        expect(Object.keys(bodySchema?.properties ?? {})).toEqual(expect.arrayContaining(bodyKeys));
+        expect(bodyKeys).toEqual(expect.arrayContaining(bodySchema?.required ?? []));
         expect(pathParameters.sort()).toEqual(
             operation.parameters
                 .filter((parameter) => parameter.in === 'path')
@@ -158,22 +170,18 @@ describe('Make Custom App', () => {
                 .map(({ name }) => name)
                 .sort(),
         );
-        expect(parameters.map(({ name }) => name).sort()).toEqual(
-            [
-                ...bodyKeys,
-                ...operation.parameters.map(({ name }) => (name === 'Idempotency-Key' ? 'idempotencyKey' : name)),
-            ].sort(),
-        );
         expect(parameters.filter(({ required }) => required).map(({ name }) => name)).toEqual(
             expect.arrayContaining([
-                ...(bodySchema?.required ?? []),
-                ...operation.parameters.filter(({ required }) => required).map(({ name }) => name),
+                ...(bodySchema?.required ?? []).filter((name) => name !== 'filters'),
+                ...operation.parameters
+                    .filter(({ required, in: source }) => required && source !== 'header')
+                    .map(({ name }) => name),
             ]),
         );
 
         if (request.body) expect(request.type).toBe('json');
         for (const [name, expression] of Object.entries({ ...request.body, ...request.qs })) {
-            expect(expression).toMatch(new RegExp(`parameters\\.${name}\\b`));
+            if (name !== 'filters') expect(expression).toMatch(new RegExp(String.raw`parameters\.${name}\b`));
         }
         if (pathParameters.length) expect(request).toMatchObject({ encodeUrl: false });
         if (request.pagination) expect(Object.keys(request.pagination.body ?? {}).sort()).toEqual(bodyKeys);
@@ -181,15 +189,17 @@ describe('Make Custom App', () => {
         for (const parameter of parameters) {
             const bodyField = bodySchema?.properties[parameter.name];
             const enumValues = bodyField?.enum ?? bodyField?.items?.enum;
-            if (enumValues) expect(parameter.options?.map(({ value }) => value).sort()).toEqual([...enumValues].sort());
+            if (enumValues && Array.isArray(parameter.options)) {
+                expect(parameter.options.map(({ value }) => value).sort()).toEqual([...enumValues].sort());
+            }
             if (bodyField?.minItems !== undefined) expect(parameter.validate?.minItems).toBe(bodyField.minItems);
             if (bodyField?.maxItems !== undefined) expect(parameter.validate?.maxItems).toBe(bodyField.maxItems);
         }
-        const idempotency = operation.parameters.find(({ name }) => name === 'Idempotency-Key');
+        const idempotency = parameters.find(({ name }) => name === 'idempotencyKey');
         if (idempotency) {
             expect(request.headers?.['Idempotency-Key']).toContain('parameters.idempotencyKey');
-            expect(parameters.find(({ name }) => name === 'idempotencyKey')?.validate?.pattern).toBe(
-                idempotency.schema.pattern,
+            expect(idempotency.validate?.pattern).toBe(
+                operation.parameters.find(({ name }) => name === 'Idempotency-Key')?.schema.pattern,
             );
         }
 
@@ -197,31 +207,90 @@ describe('Make Custom App', () => {
         expect(interfaceFields.length).toBeGreaterThan(0);
     });
 
-    it('uses the Shoplist cursor to paginate the same search and limits the last page to the remaining results', () => {
-        const { body, headers, pagination, response } = readBlock<Request>(modules.searchStores, 'communication');
-        expect(body).toEqual({
-            filters: '{{parameters.filters}}',
-            include: '{{parameters.include}}',
-            sort: '{{parameters.sort}}',
-            limit: '{{min(100, parameters.limit)}}',
+    it.each([
+        ['searchStores', 100, 25],
+        ['findAppStores', 100, 25],
+        ['findContacts', 50, 20],
+    ] as const)('uses Shoplist cursors for %s with a bounded result count', (moduleName, max, fallback) => {
+        const { body, pagination, response } = readBlock<Request>(modules[moduleName], 'communication');
+        const parameters = readBlock<(Field & { default: number })[]>(modules[moduleName], 'mappableParams');
+        expect(parameters.find(({ name }) => name === 'limit')?.default).toBe(fallback);
+        expect(body).toMatchObject({
+            limit: `{{min(${max}, parameters.limit)}}`,
             cursor: '{{ifempty(parameters.cursor, undefined)}}',
         });
-        expect(pagination).toEqual({
-            condition: '{{body.has_more && body.next_cursor && temp.remaining > 0}}',
-            body: { ...body, limit: '{{min(100, temp.remaining)}}', cursor: '{{body.next_cursor}}' },
-            headers: {
-                'Idempotency-Key':
-                    "{{if(parameters.idempotencyKey, sha256(parameters.idempotencyKey + ':' + body.next_cursor), undefined)}}",
-            },
+        expect(pagination).toMatchObject({
+            condition: expect.stringContaining('body.has_more && body.next_cursor && temp.remaining > 0'),
+            body: { ...body, limit: `{{min(${max}, temp.remaining)}}`, cursor: '{{body.next_cursor}}' },
         });
-        expect(headers?.['Idempotency-Key']).toBe(
-            "{{if(parameters.idempotencyKey, sha256(parameters.idempotencyKey + ':' + ifempty(parameters.cursor, '')), undefined)}}",
-        );
-        expect(response).toEqual({
+        expect(response).toMatchObject({
             temp: { remaining: '{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}' },
             iterate: '{{body.data}}',
             output: '{{item}}',
             limit: '{{parameters.limit}}',
+        });
+    });
+
+    it('maps the four optional contact inputs to the API filter object', () => {
+        const { body } = readBlock<Request>(modules.findContacts, 'communication');
+        expect(body?.filters).toEqual(
+            Object.fromEntries(
+                ['query', 'title', 'seniority', 'store_domain'].map((name) => [
+                    name,
+                    `{{ifempty(trim(ifempty(parameters.${name}, '')), undefined)}}`,
+                ]),
+            ),
+        );
+    });
+
+    it('forms the reveal key from sorted contact IDs and the credit limit, and sends the original ID order', () => {
+        const request = readBlock<Request>(modules.revealContacts, 'communication');
+        expect(request.headers).toEqual({
+            'Idempotency-Key':
+                "{{sha256(createJSON(sort(parameters.contact_ids, 'asc')) + ':' + ifempty(parameters.max_credits, 0), 'hex')}}",
+        });
+        expect(request.body).toEqual({
+            contact_ids: '{{parameters.contact_ids}}',
+            max_credits: '{{ifempty(parameters.max_credits, 0)}}',
+        });
+        expect(request.response.output).toBe('{{body}}');
+    });
+
+    it.each(['searchStores', 'countStores', 'findAppStores'])(
+        'uses taxonomy-backed categories and replaces only populated JSON fields in %s',
+        (moduleName) => {
+            const request = readBlock<Request>(modules[moduleName], 'communication');
+            const parameters = readBlock<Field[]>(modules[moduleName], 'mappableParams');
+            const filterNames = [...Object.keys(storeListFields), ...Object.keys(storeBooleanFields), 'filters'];
+            expect(parameters.map(({ name }) => name)).toEqual(expect.arrayContaining(filterNames));
+            expect(parameters.find(({ name }) => name === 'categories')).toMatchObject({
+                type: 'select',
+                multiple: true,
+                options: 'rpc://listCategories',
+            });
+            const expression = request.body?.filters as string;
+            expect(expression).toContain("toArray(omit(ifempty(parameters.filters, parseJSON('{}')), ");
+            expect(expression).toContain('toArray(pick(parameters, ');
+            for (const field of Object.keys(storeBooleanFields)) {
+                expect(expression).toContain(`if(ifempty(parameters.${field}, null) != null, '${field}', '')`);
+            }
+            for (const field of Object.keys(storeListFields)) {
+                expect(expression).toContain(
+                    `if(length(ifempty(parameters.${field}, parseJSON('[]'))) > 0, '${field}', '')`,
+                );
+            }
+        },
+    );
+
+    it('fetches categories from Shoplist taxonomy with either connection', () => {
+        expect(rpc.listCategories).toMatchObject({ connection: 'oauth', altConnection: 'apiKey' });
+        expect(readBlock(rpc.listCategories, 'communication')).toMatchObject({
+            url: '/v1/taxonomy',
+            method: 'GET',
+            response: {
+                iterate: '{{body.data.categories}}',
+                output: { value: '{{item.value}}', label: '{{item.label}}' },
+            },
         });
     });
 

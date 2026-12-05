@@ -1,5 +1,7 @@
 {
     "offline_access": "Stay connected when you are offline.",
     "stores:read": "Search, count, and enrich stores.",
-    "apps:read": "Read Shopify App Store listings."
+    "apps:read": "Read Shopify App Store listings.",
+    "contacts:search": "Find masked contact previews.",
+    "contacts:reveal": "Read available contact details for unlocked stores."
 }

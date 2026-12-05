@@ -1,6 +1,8 @@
 import type { components, operations } from './openapi.generated.js';
 
 export { partnerOAuth } from './oauth.js';
+export * from './connector-fields.js';
+export * from './connector-pagination.js';
 export type { components, operations, paths } from './openapi.generated.js';
 
 type JsonOperation = {
@@ -14,6 +16,9 @@ type JsonRequest<T extends { requestBody: { content: { 'application/json': unkno
 export type SearchStoresInput = JsonRequest<operations['searchStores']>;
 export type CountStoresInput = JsonRequest<operations['countStores']>;
 export type EnrichStoresInput = JsonRequest<operations['enrichStores']>;
+export type SearchContactsInput = JsonRequest<operations['searchContacts']>;
+export type RevealContactsInput = JsonRequest<operations['revealContacts']>;
+export type ListAppStoresInput = JsonRequest<operations['listAppStores']>;
 export type StoreFilters = NonNullable<SearchStoresInput['filters']>;
 export type GetStoreQuery = NonNullable<operations['getStore']['parameters']['query']>;
 export type SearchStoresResponse = JsonResponse<operations['searchStores']>;
@@ -21,6 +26,10 @@ export type CountStoresResponse = JsonResponse<operations['countStores']>;
 export type EnrichStoresResponse = JsonResponse<operations['enrichStores']>;
 export type GetStoreResponse = JsonResponse<operations['getStore']>;
 export type GetAppResponse = JsonResponse<operations['getApp']>;
+export type SearchContactsResponse = JsonResponse<operations['searchContacts']>;
+export type RevealContactsResponse = JsonResponse<operations['revealContacts']>;
+export type ListAppStoresResponse = JsonResponse<operations['listAppStores']>;
+export type GetTaxonomyResponse = JsonResponse<operations['getTaxonomy']>;
 export type MeResponse = JsonResponse<operations['getMe']>;
 export type ShoplistProblem = components['schemas']['Problem'];
 
@@ -131,6 +140,29 @@ export class ShoplistClient {
 
     async getApp(app: operations['getApp']['parameters']['path']['app']): Promise<ShoplistResponse<GetAppResponse>> {
         return this.request('GET', `/v1/apps/${pathSegment(app)}`);
+    }
+
+    async searchContacts(input: SearchContactsInput): Promise<ShoplistResponse<SearchContactsResponse>> {
+        return this.request('POST', '/v1/contacts/search', input);
+    }
+
+    async revealContacts(
+        input: RevealContactsInput,
+        options: Required<IdempotencyOptions>,
+    ): Promise<ShoplistResponse<RevealContactsResponse>> {
+        return this.request('POST', '/v1/contacts/reveal', input, options);
+    }
+
+    async listAppStores(
+        app: operations['listAppStores']['parameters']['path']['app'],
+        input: ListAppStoresInput,
+        options?: IdempotencyOptions,
+    ): Promise<ShoplistResponse<ListAppStoresResponse>> {
+        return this.request('POST', `/v1/apps/${pathSegment(app)}/stores`, input, options);
+    }
+
+    async getTaxonomy(): Promise<ShoplistResponse<GetTaxonomyResponse>> {
+        return this.request('GET', '/v1/taxonomy');
     }
 
     private async request<T>(

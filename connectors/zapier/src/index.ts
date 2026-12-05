@@ -1,7 +1,17 @@
 import { defineApp, version as platformVersion } from 'zapier-platform-core';
 
 import packageJson from '../package.json' with { type: 'json' };
-import { countStores, enrichDomains, findApp, findStore, findStores } from './actions.js';
+import {
+    countStores,
+    enrichDomains,
+    findApp,
+    findAppStores,
+    findContacts,
+    findStore,
+    findStores,
+    listCategories,
+    revealContacts,
+} from './actions.js';
 import { authentication } from './authentication.js';
 
 // Zapier loads the app definition as the default export.
@@ -10,6 +20,7 @@ export default defineApp({
     version: packageJson.version,
     platformVersion,
     authentication,
-    searches: { findStores, findStore, findApp },
-    creates: { enrichDomains, countStores },
+    triggers: { listCategories },
+    searches: { findStores, findStore, findApp, findContacts, findAppStores },
+    creates: { enrichDomains, countStores, revealContacts },
 });

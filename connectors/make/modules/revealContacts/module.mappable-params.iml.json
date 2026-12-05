@@ -1,0 +1,34 @@
+[
+    {
+        "name": "contact_ids",
+        "label": "Contact IDs",
+        "help": "Enter 1 to 10 distinct contact IDs.",
+        "type": "array",
+        "validate": {
+            "minItems": 1,
+            "maxItems": 10
+        },
+        "spec": {
+            "type": "text",
+            "label": "Value",
+            "required": true,
+            "validate": {
+                "min": 1,
+                "max": 64
+            }
+        },
+        "required": true
+    },
+    {
+        "name": "max_credits",
+        "label": "Credit Limit",
+        "type": "integer",
+        "required": true,
+        "default": 0,
+        "validate": {
+            "min": 0,
+            "max": 9007199254740991
+        },
+        "help": "Revealing contacts at stores your team has unlocked costs 0 credits. Shoplist never charges more than this limit."
+    }
+]

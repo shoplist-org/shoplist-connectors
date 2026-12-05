@@ -31,8 +31,8 @@
         "function": {},
         "module": {
             "searchStores": {
-                "label": "Search Stores",
-                "description": "Search Shopify stores with Shoplist filters.",
+                "label": "Find Stores",
+                "description": "Find Shopify stores by country, category, apps, traffic and more.",
                 "moduleType": "search",
                 "connection": "oauth",
                 "altConnection": "apiKey",
@@ -44,8 +44,8 @@
                 }
             },
             "getStore": {
-                "label": "Get a Store",
-                "description": "Look up a Shopify store by domain or ID.",
+                "label": "Find Store",
+                "description": "Find a Shopify store by domain or Shoplist store ID.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -59,7 +59,7 @@
             },
             "enrichDomains": {
                 "label": "Enrich Domains",
-                "description": "Look up each domain or storefront URL in a batch.",
+                "description": "Get Shoplist data for up to 100 store domains at once.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -73,7 +73,7 @@
             },
             "countStores": {
                 "label": "Count Stores",
-                "description": "Count Shopify stores that match the supplied filters.",
+                "description": "Get the number of Shopify stores that match your filters.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -86,8 +86,8 @@
                 }
             },
             "getApp": {
-                "label": "Get an App",
-                "description": "Look up a Shopify app by ID or App Store handle.",
+                "label": "Find App",
+                "description": "Find a Shopify app by Shoplist app ID or App Store handle.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -98,9 +98,59 @@
                     "communication": "modules/getApp/module.communication.iml.json",
                     "interface": "modules/getApp/module.interface.iml.json"
                 }
+            },
+            "findContacts": {
+                "label": "Find Contacts",
+                "description": "Find people at stores your team has unlocked in Shoplist. Reveal Contacts returns their email and phone.",
+                "moduleType": "search",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/findContacts/module.params.iml.json",
+                    "mappableParams": "modules/findContacts/module.mappable-params.iml.json",
+                    "communication": "modules/findContacts/module.communication.iml.json",
+                    "interface": "modules/findContacts/module.interface.iml.json"
+                }
+            },
+            "revealContacts": {
+                "label": "Reveal Contacts",
+                "description": "Get available email addresses and phone numbers for up to 10 contact IDs.",
+                "moduleType": "action",
+                "actionCrud": "read",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/revealContacts/module.params.iml.json",
+                    "mappableParams": "modules/revealContacts/module.mappable-params.iml.json",
+                    "communication": "modules/revealContacts/module.communication.iml.json",
+                    "interface": "modules/revealContacts/module.interface.iml.json"
+                }
+            },
+            "findAppStores": {
+                "label": "Find Stores Using App",
+                "description": "Find every Shopify store running an app. Filter the results by country, category and more.",
+                "moduleType": "search",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/findAppStores/module.params.iml.json",
+                    "mappableParams": "modules/findAppStores/module.mappable-params.iml.json",
+                    "communication": "modules/findAppStores/module.communication.iml.json",
+                    "interface": "modules/findAppStores/module.interface.iml.json"
+                }
             }
         },
-        "rpc": {},
+        "rpc": {
+            "listCategories": {
+                "label": "List Categories",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "params": "rpcs/listCategories/rpc.params.iml.json",
+                    "communication": "rpcs/listCategories/rpc.communication.iml.json"
+                }
+            }
+        },
         "webhook": {}
     },
     "origins": []

@@ -1,77 +1,124 @@
 import { randomUUID } from 'node:crypto';
 
-import { ShoplistApiError, ShoplistClient } from '@shoplist/api-client';
-import type { SearchStoresInput, SearchStoresResponse, StoreFilters } from '@shoplist/api-client';
-import { NodeConnectionTypes, NodeOperationError, OperationalError, UserError } from 'n8n-workflow';
-import type { IDataObject, IExecuteFunctions, INodeExecutionData, INodeType, INodeTypeDescription } from 'n8n-workflow';
+import {
+    ShoplistApiError,
+    ShoplistClient,
+    appStoresLimit,
+    collectSearchPages,
+    contactFields,
+    contactFilters,
+    contactSearchLimit,
+    mergeStoreFilters,
+    revealIdempotencyKey,
+} from '@shoplist/api-client';
+import type { SearchStoresInput, StoreFilterFields } from '@shoplist/api-client';
+import { NodeConnectionTypes, NodeOperationError, UserError } from 'n8n-workflow';
+import type {
+    IDataObject,
+    IExecuteFunctions,
+    ILoadOptionsFunctions,
+    INodeExecutionData,
+    INodeType,
+    INodeTypeDescription,
+} from 'n8n-workflow';
 
 import { properties } from './description.js';
 
 const searchPageSize = 100;
 const enrichmentBatchSize = 100;
 
-function parseFilters(raw: unknown): StoreFilters {
-    const value: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        throw new UserError('Filters must be a JSON object.');
+function resultLimit(value: unknown, maximum: number, fallback: number) {
+    const limit = Number(value ?? fallback);
+    if (!Number.isInteger(limit) || limit < 1 || limit > maximum) {
+        throw new UserError(`Return First N must be an integer from 1 to ${maximum}.`);
     }
-    return value as StoreFilters;
-}
-
-async function search(
-    client: ShoplistClient,
-    input: SearchStoresInput,
-    returnAll: boolean,
-    limit: number,
-): Promise<SearchStoresResponse> {
-    if (!Number.isSafeInteger(limit) || limit < 1 || (!returnAll && limit > searchPageSize)) {
-        throw new UserError(
-            returnAll ? 'Result Limit must be a positive integer.' : 'Limit must be an integer from 1 to 100.',
-        );
-    }
-
-    const stores: SearchStoresResponse['data'] = [];
-    const seenCursors = new Set<string | undefined>();
-    let cursor = input.cursor;
-
-    for (;;) {
-        seenCursors.add(cursor);
-        const { body } = await client.searchStores(
-            { ...input, cursor, limit: Math.min(searchPageSize, limit - stores.length) },
-            { idempotencyKey: randomUUID() },
-        );
-        if (!returnAll) return body;
-        stores.push(...body.data);
-        if (!body.has_more || stores.length >= limit) return { ...body, data: stores };
-
-        if (!body.next_cursor || seenCursors.has(body.next_cursor)) {
-            throw new OperationalError('Shoplist returned a missing or repeated search cursor.');
-        }
-        cursor = body.next_cursor;
-    }
+    return limit;
 }
 
 async function runAction(context: IExecuteFunctions, client: ShoplistClient, itemIndex: number): Promise<IDataObject> {
-    const resource = context.getNodeParameter('resource', itemIndex);
-    const operation = context.getNodeParameter('operation', itemIndex);
+    const param = (name: string, fallback?: string | number | boolean | IDataObject) =>
+        context.getNodeParameter(name, itemIndex, fallback);
+    const resource = param('resource');
+    const operation = param('operation');
+    const cursor = () => (param('cursor', '') as string | undefined)?.trim() || undefined;
+    const sort = () => (param('sort', 'top') ?? 'top') as SearchStoresInput['sort'];
+    const storeFilters = () =>
+        mergeStoreFilters(param('filters', '{}'), (param('storeFilters', {}) ?? {}) as StoreFilterFields);
+
+    if (resource === 'contact' && operation === 'search') {
+        const filters = contactFilters(
+            Object.fromEntries(Object.keys(contactFields).map((name) => [name, param(name, '')])),
+        );
+        const limit = resultLimit(
+            param('returnFirstN', contactSearchLimit.default),
+            contactSearchLimit.max,
+            contactSearchLimit.default,
+        );
+        return collectSearchPages(
+            async (next, size) => (await client.searchContacts({ filters, cursor: next, limit: size })).body,
+            cursor(),
+            limit,
+        );
+    }
+    if (resource === 'contact' && operation === 'reveal') {
+        const input = {
+            contact_ids: param('contact_ids') as string[],
+            max_credits: Number(param('max_credits', 0) ?? 0),
+        };
+        const idempotencyKey = revealIdempotencyKey(input);
+        return (await client.revealContacts(input, { idempotencyKey })).body;
+    }
     if (resource === 'app' && operation === 'get') {
-        return (await client.getApp((context.getNodeParameter('app', itemIndex) as string).trim())).body;
+        return (await client.getApp((param('app') as string).trim())).body;
     }
     if (resource !== 'store') throw new UserError('Unknown Shoplist resource.');
 
     switch (operation) {
         case 'search': {
-            const returnAll = context.getNodeParameter('returnAll', itemIndex) as boolean;
-            const limit = context.getNodeParameter(returnAll ? 'resultLimit' : 'limit', itemIndex) as number;
-            const filters = parseFilters(context.getNodeParameter('filters', itemIndex));
-            const sort = context.getNodeParameter('sort', itemIndex) as SearchStoresInput['sort'];
-            const cursor = (context.getNodeParameter('cursor', itemIndex) as string).trim() || undefined;
-            return search(client, { filters, sort, cursor }, returnAll, limit);
+            const returnAll = param('returnAll') as boolean;
+            const limit = Number(param(returnAll ? 'resultLimit' : 'limit'));
+            if (!Number.isSafeInteger(limit) || limit < 1 || (!returnAll && limit > searchPageSize)) {
+                throw new UserError(
+                    returnAll ? 'Result Limit must be a positive integer.' : 'Limit must be an integer from 1 to 100.',
+                );
+            }
+            const filters = storeFilters();
+            const order = sort();
+            const fetchPage = async (next: string | undefined, size: number) =>
+                (
+                    await client.searchStores(
+                        { filters, sort: order, cursor: next, limit: size },
+                        { idempotencyKey: randomUUID() },
+                    )
+                ).body;
+            return returnAll
+                ? collectSearchPages(fetchPage, cursor(), limit, searchPageSize)
+                : fetchPage(cursor(), limit);
         }
-        case 'count': {
-            const filters = parseFilters(context.getNodeParameter('filters', itemIndex));
-            return (await client.countStores({ filters })).body;
+        case 'appStores': {
+            const app = (param('app') as string).trim();
+            const filters = storeFilters();
+            const order = sort();
+            const limit = resultLimit(
+                param('returnFirstN', appStoresLimit.default),
+                appStoresLimit.max,
+                appStoresLimit.default,
+            );
+            return collectSearchPages(
+                async (next, size) =>
+                    (
+                        await client.listAppStores(
+                            app,
+                            { filters, sort: order, cursor: next, limit: size },
+                            { idempotencyKey: randomUUID() },
+                        )
+                    ).body,
+                cursor(),
+                limit,
+            );
         }
+        case 'count':
+            return (await client.countStores({ filters: storeFilters() })).body;
         case 'get':
             return (await client.getStore((context.getNodeParameter('store', itemIndex) as string).trim())).body;
         case 'enrich': {
@@ -97,13 +144,23 @@ export class Shoplist implements INodeType {
         group: ['input'],
         version: 1,
         subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-        description: 'Search, count, and enrich Shopify stores and look up apps with Shoplist',
+        description: 'Find Shopify stores, apps and contacts with Shoplist',
         defaults: { name: 'Shoplist' },
         inputs: [NodeConnectionTypes.Main],
         outputs: [NodeConnectionTypes.Main],
         usableAsTool: true,
         credentials: [{ name: 'shoplistApi', required: true }],
         properties,
+    };
+
+    methods = {
+        loadOptions: {
+            async listCategories(this: ILoadOptionsFunctions) {
+                const { apiKey } = await this.getCredentials<{ apiKey: string }>('shoplistApi');
+                const { body } = await new ShoplistClient({ token: apiKey.trim() }).getTaxonomy();
+                return body.data.categories.map(({ label, value }) => ({ name: label, value }));
+            },
+        },
     };
 
     async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {

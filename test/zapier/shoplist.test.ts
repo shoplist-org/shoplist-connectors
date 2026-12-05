@@ -16,8 +16,8 @@ const clientCredentials = { client_id: 'fake-client-id', client_secret: 'fake-cl
 const store = { id: 'store_example', domain: 'shop.example', name: 'Example Shop' };
 const appRecord = { id: 'app_example', handle: 'example-app', name: 'Example App' };
 const requestId = 'req_example';
-const { findStores, findStore, findApp } = app.searches;
-const { countStores, enrichDomains } = app.creates;
+const { findStores, findStore, findApp, findContacts, findAppStores } = app.searches;
+const { countStores, enrichDomains, revealContacts } = app.creates;
 
 function shoplist(token = authData.access_token) {
     return nock(apiHost, { reqheaders: { authorization: `Bearer ${token}` } });
@@ -54,7 +54,7 @@ describe('Shoplist Zapier OAuth', () => {
     it('renders the partner authorization URL and opts into Zapier-managed PKCE', async () => {
         const oauth = authentication.oauth2Config;
         expect(oauth.enablePkce).toBe(true);
-        expect(oauth.scope).toBe('offline_access stores:read apps:read');
+        expect(oauth.scope).toBe('offline_access stores:read apps:read contacts:search contacts:reveal');
         const url = new URL(
             String(
                 await testApp(oauth.authorizeUrl, { inputData: { redirect_uri: redirectUri, state: 'fake-state' } }),
@@ -135,7 +135,7 @@ describe('Shoplist Zapier OAuth', () => {
 describe('Shoplist Zapier actions', () => {
     it('finds the first N stores across short pages in API order', async () => {
         const secondStore = { id: 'store_second', domain: 'second.example' };
-        const filters = { countries: ['US'] };
+        const filters = { countries: ['US'], require_email: false, include_closed: true };
         shoplist()
             .matchHeader('idempotency-key', /.+/)
             .post('/v1/stores/search', { filters, limit: 2, sort: 'newest', cursor: 'start' })
@@ -143,7 +143,14 @@ describe('Shoplist Zapier actions', () => {
             .post('/v1/stores/search', { filters, limit: 1, sort: 'newest', cursor: 'next' })
             .reply(200, { data: [secondStore], has_more: true, next_cursor: 'unused' });
 
-        const inputData = { filters: JSON.stringify(filters), limit: '2', sort: 'newest', cursor: 'start' } as const;
+        const inputData = {
+            filters: '{"countries":["GB"],"require_email":true,"include_closed":true}',
+            countries: ['US'],
+            require_email: false,
+            limit: '2',
+            sort: 'newest' as const,
+            cursor: 'start',
+        };
         await expect(testApp(findStores.operation.perform, { authData, inputData })).resolves.toEqual([
             store,
             secondStore,
@@ -223,13 +230,99 @@ describe('Shoplist Zapier actions', () => {
             .post('/v1/stores/count', { filters: { countries: ['GB'] } })
             .reply(200, body);
 
-        const inputData = { filters: '{"countries":["GB"]}' };
+        const inputData = { filters: '{"countries":["US"]}', countries: ['GB'] };
         await expect(testApp(countStores.operation.perform, { authData, inputData })).resolves.toEqual(body);
+    });
+
+    it('finds masked contacts across short pages with the same search fields', async () => {
+        const filters = { query: 'Operations', title: 'Manager', seniority: 'Lead', store_domain: 'shop.example' };
+        const first = { id: 'contact_one', masked_name: 'J*** D**', revealed: false };
+        const second = { id: 'contact_two', masked_name: 'B** A**', revealed: false };
+        shoplist()
+            .post('/v1/contacts/search', { filters, limit: 2, cursor: 'start' })
+            .reply(200, { data: [first], has_more: true, next_cursor: 'next' })
+            .post('/v1/contacts/search', { filters, limit: 1, cursor: 'next' })
+            .reply(200, { data: [second], has_more: false, next_cursor: null });
+        await expect(
+            testApp(findContacts.operation.perform, { authData, inputData: { ...filters, limit: 2, cursor: 'start' } }),
+        ).resolves.toEqual([first, second]);
+    });
+
+    it('returns an empty array for an empty contact page with the default limit', async () => {
+        shoplist()
+            .post('/v1/contacts/search', { filters: {}, limit: 20 })
+            .reply(200, { data: [], has_more: false, next_cursor: null });
+        await expect(testApp(findContacts.operation.perform, { authData })).resolves.toEqual([]);
+    });
+
+    it('reveals in request order and sends the same key for the same IDs and limit in any order', async () => {
+        const input = { contact_ids: ['contact_b', 'contact_a'], max_credits: 0 };
+        const reversed = { ...input, contact_ids: ['contact_a', 'contact_b'] };
+        const outcomes = [
+            { contact_id: 'contact_b', outcome: 'not_found', contact: null },
+            { contact_id: 'contact_a', outcome: 'store_locked', contact: null },
+        ];
+        let sentKey: string | undefined;
+        shoplist()
+            .matchHeader('idempotency-key', (value) => {
+                sentKey = String(value);
+                return /^[a-f0-9]{64}$/.test(sentKey);
+            })
+            .post('/v1/contacts/reveal', input)
+            .reply(200, { data: outcomes });
+        await expect(
+            testApp(revealContacts.operation.perform, { authData, inputData: { contact_ids: input.contact_ids } }),
+        ).resolves.toEqual({ data: outcomes });
+        expect(sentKey).toMatch(/^[a-f0-9]{64}$/);
+
+        shoplist()
+            .matchHeader('idempotency-key', sentKey!)
+            .post('/v1/contacts/reveal', reversed)
+            .reply(200, { data: [...outcomes].reverse() });
+        await expect(testApp(revealContacts.operation.perform, { authData, inputData: reversed })).resolves.toEqual({
+            data: [...outcomes].reverse(),
+        });
+    });
+
+    it('finds stores using an app handle with form fields over the advanced JSON', async () => {
+        const inputData = {
+            app: 'example-app',
+            filters: '{"require_phone":false,"include_closed":true}',
+            require_phone: true,
+            categories: ['category-id'],
+            apps_any: ['app-id'],
+            traffic_tiers: ['tier-from-taxonomy'],
+            shopify_plus_only: true,
+            cursor: 'first',
+        };
+        const filters = {
+            require_phone: true,
+            include_closed: true,
+            categories: ['category-id'],
+            apps_any: ['app-id'],
+            traffic_tiers: ['tier-from-taxonomy'],
+            shopify_plus_only: true,
+        };
+        shoplist()
+            .matchHeader('idempotency-key', /.+/)
+            .post('/v1/apps/example-app/stores', { filters, sort: 'top', limit: 25, cursor: 'first' })
+            .reply(200, { data: [store], has_more: false, next_cursor: null });
+        await expect(testApp(findAppStores.operation.perform, { authData, inputData })).resolves.toEqual([store]);
+    });
+
+    it('loads the hidden category dropdown from the API taxonomy', async () => {
+        shoplist()
+            .get('/v1/taxonomy')
+            .reply(200, { data: { categories: [{ value: 'category-id', label: 'Books' }] } });
+        expect(app.triggers.listCategories.display.hidden).toBe(true);
+        await expect(testApp(app.triggers.listCategories.operation.perform, { authData })).resolves.toEqual([
+            { id: 'category-id', name: 'Books' },
+        ]);
     });
 
     it.each(['{broken', '[]'])('rejects invalid filters (%s) before sending a request', async (filters) => {
         await expect(testApp(countStores.operation.perform, { authData, inputData: { filters } })).rejects.toThrow(
-            'Filters must be a valid JSON object.',
+            'Advanced filters must be a valid JSON object.',
         );
     });
 

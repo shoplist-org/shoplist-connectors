@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import nock from 'nock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ShoplistApiError, ShoplistClient } from '../src/index.js';
+import { partnerOAuth, revealIdempotencyKey, ShoplistApiError, ShoplistClient } from '../src/index.js';
 
 const token = `sl_live_${'x'.repeat(43)}`;
 const requestId = 'req_0123456789abcdef01234567';
@@ -141,5 +142,63 @@ describe('ShoplistClient', () => {
             status: 503,
         });
         expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Contact and app store client methods', () => {
+    const client = new ShoplistClient({ token });
+    const http = () => nock('https://api.shoplist.co', { reqheaders: { authorization: `Bearer ${token}` } });
+
+    beforeEach(() => nock.disableNetConnect());
+    afterEach(() => {
+        const pending = nock.pendingMocks();
+        nock.cleanAll();
+        nock.enableNetConnect();
+        expect(pending).toEqual([]);
+    });
+
+    it('posts contact search filters and a cursor with no idempotency header', async () => {
+        const input = { filters: { store_domain: 'shop.example', query: 'Sam' }, limit: 3, cursor: 'next' };
+        const body = { data: [], has_more: false, next_cursor: null };
+        nock('https://api.shoplist.co', { badheaders: ['idempotency-key'] })
+            .post('/v1/contacts/search', input)
+            .reply(200, body);
+        await expect(client.searchContacts(input)).resolves.toMatchObject({ body });
+    });
+
+    it('posts contact IDs and the credit limit with a key that depends on the IDs and limit', async () => {
+        const input = { contact_ids: ['contact_b', 'contact_a'], max_credits: 2 };
+        const idempotencyKey = revealIdempotencyKey(input);
+        expect(revealIdempotencyKey({ ...input, contact_ids: [...input.contact_ids].reverse() })).toBe(idempotencyKey);
+        expect(revealIdempotencyKey({ ...input, max_credits: 3 })).not.toBe(idempotencyKey);
+        expect(revealIdempotencyKey({ ...input, contact_ids: ['contact_c'] })).not.toBe(idempotencyKey);
+
+        const body = {
+            data: input.contact_ids.map((contact_id) => ({ contact_id, outcome: 'not_found', contact: null })),
+        };
+        http().matchHeader('idempotency-key', idempotencyKey).post('/v1/contacts/reveal', input).reply(200, body);
+        await expect(client.revealContacts(input, { idempotencyKey })).resolves.toMatchObject({ body });
+    });
+
+    it('encodes the app path segment and posts its store search filters', async () => {
+        const input = { filters: { countries: ['GB'] }, limit: 1, sort: 'top' } as const;
+        const filters = { ...input, filters: { countries: ['GB'] } };
+        const body = { data: [{ id: 'store_a' }], has_more: false, next_cursor: null };
+        http()
+            .matchHeader('idempotency-key', 'app-stores-page')
+            .post('/v1/apps/opaque%2Fapp/stores', filters)
+            .reply(200, body);
+        await expect(
+            client.listAppStores('opaque/app', filters, { idempotencyKey: 'app-stores-page' }),
+        ).resolves.toMatchObject({ body });
+    });
+
+    it('assigns the API scopes to the new actions and the partner OAuth grant', () => {
+        expect(partnerOAuth.scopes).toEqual(expect.arrayContaining(['contacts:search', 'contacts:reveal']));
+        expect(partnerOAuth.scopesByAction).toMatchObject({
+            searchContacts: ['contacts:search'],
+            revealContacts: ['contacts:reveal'],
+            listAppStores: ['stores:read'],
+        });
     });
 });

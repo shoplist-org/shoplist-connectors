@@ -1,1 +1,1 @@
-["offline_access", "stores:read", "apps:read"]
+["offline_access", "stores:read", "apps:read", "contacts:search", "contacts:reveal"]

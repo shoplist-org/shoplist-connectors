@@ -1,0 +1,37 @@
+{
+    "url": "/v1/contacts/search",
+    "method": "POST",
+    "type": "json",
+    "body": {
+        "filters": {
+            "query": "{{ifempty(trim(ifempty(parameters.query, '')), undefined)}}",
+            "title": "{{ifempty(trim(ifempty(parameters.title, '')), undefined)}}",
+            "seniority": "{{ifempty(trim(ifempty(parameters.seniority, '')), undefined)}}",
+            "store_domain": "{{ifempty(trim(ifempty(parameters.store_domain, '')), undefined)}}"
+        },
+        "limit": "{{min(50, parameters.limit)}}",
+        "cursor": "{{ifempty(parameters.cursor, undefined)}}"
+    },
+    "pagination": {
+        "condition": "{{body.has_more && body.next_cursor && temp.remaining > 0 && length(distinct(temp.cursors)) == length(temp.cursors)}}",
+        "body": {
+            "filters": {
+                "query": "{{ifempty(trim(ifempty(parameters.query, '')), undefined)}}",
+                "title": "{{ifempty(trim(ifempty(parameters.title, '')), undefined)}}",
+                "seniority": "{{ifempty(trim(ifempty(parameters.seniority, '')), undefined)}}",
+                "store_domain": "{{ifempty(trim(ifempty(parameters.store_domain, '')), undefined)}}"
+            },
+            "limit": "{{min(50, temp.remaining)}}",
+            "cursor": "{{body.next_cursor}}"
+        }
+    },
+    "response": {
+        "temp": {
+            "remaining": "{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}",
+            "cursors": "{{add(ifempty(temp.cursors, parseJSON('[]')), body.next_cursor)}}"
+        },
+        "iterate": "{{body.data}}",
+        "output": "{{item}}",
+        "limit": "{{parameters.limit}}"
+    }
+}

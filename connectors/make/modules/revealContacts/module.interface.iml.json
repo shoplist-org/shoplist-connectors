@@ -1,0 +1,81 @@
+[
+    {
+        "name": "data",
+        "type": "array",
+        "spec": {
+            "type": "collection",
+            "spec": [
+                {
+                    "name": "contact_id",
+                    "type": "text"
+                },
+                {
+                    "name": "outcome",
+                    "type": "text"
+                },
+                {
+                    "name": "contact",
+                    "type": "collection",
+                    "spec": [
+                        {
+                            "name": "object",
+                            "type": "text"
+                        },
+                        {
+                            "name": "id",
+                            "type": "text"
+                        },
+                        {
+                            "name": "store_id",
+                            "type": "text"
+                        },
+                        {
+                            "name": "masked_name",
+                            "type": "text"
+                        },
+                        {
+                            "name": "title",
+                            "type": "text"
+                        },
+                        {
+                            "name": "seniority",
+                            "type": "text"
+                        },
+                        {
+                            "name": "has_email",
+                            "type": "boolean"
+                        },
+                        {
+                            "name": "has_phone",
+                            "type": "boolean"
+                        },
+                        {
+                            "name": "has_linkedin",
+                            "type": "boolean"
+                        },
+                        {
+                            "name": "revealed",
+                            "type": "boolean"
+                        },
+                        {
+                            "name": "full_name",
+                            "type": "text"
+                        },
+                        {
+                            "name": "email",
+                            "type": "text"
+                        },
+                        {
+                            "name": "phone",
+                            "type": "text"
+                        },
+                        {
+                            "name": "linkedin_url",
+                            "type": "text"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+]

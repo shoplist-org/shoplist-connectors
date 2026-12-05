@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import nock from 'nock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShoplistApi } from '../../connectors/n8n/credentials/ShoplistApi.credentials.js';
 import { Shoplist } from '../../connectors/n8n/nodes/Shoplist/Shoplist.node.js';
@@ -10,7 +11,7 @@ function context(parameters: Record<string, unknown>[], continueOnFail = false):
     return {
         getCredentials: vi.fn().mockResolvedValue({ apiKey: token }),
         getInputData: () => parameters.map(() => ({ json: {} })),
-        getNodeParameter: (name: string, index: number) => parameters[index][name],
+        getNodeParameter: (name: string, index: number, fallback: unknown) => parameters[index][name] ?? fallback,
         getNode: () => ({ name: 'Shoplist', type: 'n8n-nodes-shoplist.shoplist' }),
         continueOnFail: () => continueOnFail,
     } as unknown as ExecuteContext;
@@ -55,7 +56,16 @@ describe('Shoplist n8n node', () => {
         fetcher.mockResolvedValueOnce(Response.json(body));
 
         const output = await new Shoplist().execute.call(
-            context([{ ...search, filters: '{"countries":["US"]}', sort: 'newest', cursor: 'start', limit: 5 }]),
+            context([
+                {
+                    ...search,
+                    filters: '{"countries":["GB"]}',
+                    storeFilters: { countries: ['US'] },
+                    sort: 'newest',
+                    cursor: 'start',
+                    limit: 5,
+                },
+            ]),
         );
 
         expect(fetcher).toHaveBeenCalledWith(
@@ -130,7 +140,14 @@ describe('Shoplist n8n node', () => {
         const body = { data: { count: 7, counted_at: '2026-01-01T00:00:00Z' } };
         const fetcher = mockHttp().mockResolvedValueOnce(Response.json(body));
         const output = await new Shoplist().execute.call(
-            context([{ resource: 'store', operation: 'count', filters: '{"countries":["GB"]}' }]),
+            context([
+                {
+                    resource: 'store',
+                    operation: 'count',
+                    filters: '{"countries":["US"]}',
+                    storeFilters: { countries: ['GB'] },
+                },
+            ]),
         );
 
         expect(fetcher).toHaveBeenCalledWith(
@@ -201,5 +218,100 @@ describe('Shoplist n8n node', () => {
             expect.objectContaining({ method: 'GET' }),
         );
         expect(output[0][0].json).toEqual(body);
+    });
+});
+
+describe('Shoplist n8n contact and app store actions', () => {
+    const node = new Shoplist();
+    const shoplist = () => nock('https://api.shoplist.co', { reqheaders: { authorization: `Bearer ${token}` } });
+
+    beforeEach(() => nock.disableNetConnect());
+    afterEach(() => {
+        const pending = nock.pendingMocks();
+        nock.cleanAll();
+        nock.enableNetConnect();
+        expect(pending).toEqual([]);
+    });
+
+    it('finds contacts with form values, follows the next cursor and returns an empty data array on a miss', async () => {
+        const filters = { title: 'Manager', store_domain: 'shop.example' };
+        const record = { id: 'contact_a', masked_name: 'P*** B**', revealed: false };
+        const body = { data: [], has_more: false, next_cursor: null };
+        shoplist()
+            .post('/v1/contacts/search', { filters, limit: 2, cursor: 'start' })
+            .reply(200, { data: [record], has_more: true, next_cursor: 'next' })
+            .post('/v1/contacts/search', { filters, limit: 1, cursor: 'next' })
+            .reply(200, body)
+            .post('/v1/contacts/search', { filters: {}, limit: 20 })
+            .reply(200, body);
+        const output = await node.execute.call(
+            context([
+                { resource: 'contact', operation: 'search', ...filters, returnFirstN: 2, cursor: 'start' },
+                { resource: 'contact', operation: 'search' },
+            ]),
+        );
+        expect(output[0].map(({ json }) => json)).toEqual([{ ...body, data: [record] }, body]);
+    });
+
+    it('reveals contacts in the requested order with a stable key and a default credit limit of zero', async () => {
+        const first = ['contact_b', 'contact_a'];
+        const second = [...first].reverse();
+        const outcomes = first.map((contact_id) => ({ contact_id, outcome: 'not_found', contact: null }));
+        let key: string | undefined;
+        shoplist()
+            .matchHeader('idempotency-key', (value) => {
+                key = String(value);
+                return /^[a-f0-9]{64}$/.test(key);
+            })
+            .post('/v1/contacts/reveal', { contact_ids: first, max_credits: 0 })
+            .reply(200, { data: outcomes });
+        shoplist()
+            .matchHeader('idempotency-key', (value) => value === key && /^[a-f0-9]{64}$/.test(String(value)))
+            .post('/v1/contacts/reveal', { contact_ids: second, max_credits: 0 })
+            .reply(200, { data: [...outcomes].reverse() });
+        const output = await node.execute.call(
+            context([
+                { resource: 'contact', operation: 'reveal', contact_ids: first },
+                { resource: 'contact', operation: 'reveal', contact_ids: second, max_credits: 0 },
+            ]),
+        );
+        expect(output[0].map(({ json }) => json)).toEqual([{ data: outcomes }, { data: [...outcomes].reverse() }]);
+    });
+
+    it('finds stores by app ID with the same filter merge and cursor on the first request', async () => {
+        const body = { data: [{ id: 'store_a' }], has_more: false, next_cursor: null };
+        shoplist()
+            .post('/v1/apps/app_example/stores', {
+                filters: { countries: ['US'], shopify_plus_only: false, require_phone: true },
+                sort: 'top',
+                cursor: 'resume',
+                limit: 25,
+            })
+            .reply(200, body);
+        const output = await node.execute.call(
+            context([
+                {
+                    resource: 'store',
+                    operation: 'appStores',
+                    app: ' app_example ',
+                    filters: { countries: ['GB'], shopify_plus_only: true, require_phone: true },
+                    storeFilters: { countries: ['US'], shopify_plus_only: false },
+                    cursor: 'resume',
+                },
+            ]),
+        );
+        expect(output[0][0].json).toEqual(body);
+    });
+
+    it('loads category options with the current API key', async () => {
+        shoplist()
+            .get('/v1/taxonomy')
+            .reply(200, { data: { categories: [{ value: 'category-id', label: 'Books' }] } });
+        const loadContext = { getCredentials: async () => ({ apiKey: token }) } as unknown as ThisParameterType<
+            typeof node.methods.loadOptions.listCategories
+        >;
+        await expect(node.methods.loadOptions.listCategories.call(loadContext)).resolves.toEqual([
+            { name: 'Books', value: 'category-id' },
+        ]);
     });
 });

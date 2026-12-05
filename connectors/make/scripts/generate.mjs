@@ -1,8 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+import connectorFields from '../../../packages/client/src/connector-fields.ts';
 import shoplistOAuth from '../../../packages/client/src/oauth.ts';
 
 const { partnerOAuth } = shoplistOAuth;
+const { actionDescriptions, advancedFiltersHelp, contactFields, creditLimitHelp, storeBooleanFields, storeListFields } =
+    connectorFields;
 const appRoot = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('makecomapp.json', appRoot), 'utf8'));
 const openapi = JSON.parse(readFileSync(new URL('../../../packages/client/openapi/v1.json', import.meta.url), 'utf8'));
@@ -15,6 +18,7 @@ function save(path, value) {
             throw new Error(`${path} is stale. Run pnpm generate:make.`);
         }
     } else {
+        mkdirSync(new URL('.', file), { recursive: true });
         writeFileSync(file, `${JSON.stringify(value, null, 4)}\n`);
     }
 }
@@ -58,6 +62,8 @@ const scopeLabels = {
     offline_access: 'Stay connected when you are offline.',
     'stores:read': 'Search, count, and enrich stores.',
     'apps:read': 'Read Shopify App Store listings.',
+    'contacts:search': 'Find masked contact previews.',
+    'contacts:reveal': 'Read available contact details for unlocked stores.',
 };
 save(oauthFiles.defaultScope, partnerOAuth.scopes);
 save(oauthFiles.scopeList, Object.fromEntries(partnerOAuth.scopes.map((scope) => [scope, scopeLabels[scope]])));
@@ -110,10 +116,293 @@ save(oauthFiles.communication, {
     },
 });
 
+const modules = manifest.components.module;
+for (const [key, module] of Object.entries(modules)) {
+    const action = { searchStores: 'findStores', getStore: 'findStore', getApp: 'findApp' }[key] ?? key;
+    if (module.description !== actionDescriptions[action]) {
+        throw new Error(`The Make description for ${module.label} must match the shared action description.`);
+    }
+}
+
+const categories = manifest.components.rpc.listCategories.codeFiles;
+save(categories.params, []);
+save(categories.communication, {
+    url: '/v1/taxonomy',
+    method: 'GET',
+    response: {
+        limit: 500,
+        iterate: '{{body.data.categories}}',
+        output: { label: '{{item.label}}', value: '{{item.value}}' },
+    },
+});
+
+function postSchema(path) {
+    return openapi.paths[path].post.requestBody.content['application/json'].schema.properties;
+}
+
+function textValidation(schema) {
+    return {
+        ...(schema.minLength === undefined ? {} : { min: schema.minLength }),
+        ...(schema.maxLength === undefined ? {} : { max: schema.maxLength }),
+        ...(schema.pattern === undefined ? {} : { pattern: schema.pattern }),
+    };
+}
+
+function listField(name, label, schema, help) {
+    return {
+        name,
+        label,
+        ...(help ? { help } : {}),
+        type: 'array',
+        validate: {
+            ...(schema.minItems === undefined ? {} : { minItems: schema.minItems }),
+            maxItems: schema.maxItems,
+        },
+        spec: { type: 'text', label: 'Value', required: true, validate: textValidation(schema.items) },
+    };
+}
+
+const storeSearch = postSchema('/v1/stores/search');
+const storeFilterFields = [
+    ...Object.entries(storeListFields).map(([name, { label, help }]) =>
+        name === 'categories'
+            ? {
+                  name,
+                  label,
+                  help,
+                  type: 'select',
+                  multiple: true,
+                  options: 'rpc://listCategories',
+                  validate: { maxItems: storeSearch.filters.properties[name].maxItems },
+              }
+            : listField(name, label, storeSearch.filters.properties[name], help),
+    ),
+    ...Object.entries(storeBooleanFields).map(([name, label]) => ({ name, label, type: 'boolean' })),
+    { name: 'filters', label: 'Advanced Filters (JSON)', type: 'json', advanced: true, help: advancedFiltersHelp },
+];
+
+// Select only filled fields. Explicit false must override the advanced JSON value.
+const presentKeys = [
+    ...Object.keys(storeListFields).map(
+        (key) => `if(length(ifempty(parameters.${key}, parseJSON('[]'))) > 0, '${key}', '')`,
+    ),
+    ...Object.keys(storeBooleanFields).map((key) => `if(ifempty(parameters.${key}, null) != null, '${key}', '')`),
+].join(', ');
+const advanced = "ifempty(parameters.filters, parseJSON('{}'))";
+const mergedStoreFilters = `{{toCollection(merge(toArray(omit(${advanced}, ${presentKeys})), toArray(pick(parameters, ${presentKeys}))), 'key', 'value')}}`;
+
+const sort = {
+    name: 'sort',
+    label: 'Sort',
+    type: 'select',
+    default: storeSearch.sort.default,
+    options: storeSearch.sort.enum.map((value) => ({
+        value,
+        label: { top: 'Top', newest: 'Newest', id: 'Stable Store ID' }[value],
+    })),
+};
+
+function searchFields(schema, maximum = schema.limit.maximum) {
+    return [
+        {
+            name: 'limit',
+            label: 'Return First N',
+            type: 'integer',
+            required: true,
+            default: schema.limit.default,
+            validate: { min: schema.limit.minimum, max: maximum },
+        },
+        {
+            name: 'cursor',
+            label: 'Cursor',
+            type: 'text',
+            advanced: true,
+            validate: textValidation(schema.cursor),
+            help: 'Use a Shoplist cursor from a previous search with the same inputs.',
+        },
+    ];
+}
+
+function searchRequest(url, schema, body, headers, pageHeaders = headers) {
+    const max = schema.limit.maximum;
+    return {
+        url,
+        ...(url.includes('{{encodeURL(') ? { encodeUrl: false } : {}),
+        method: 'POST',
+        type: 'json',
+        ...(headers ? { headers } : {}),
+        body: {
+            ...body,
+            limit: `{{min(${max}, parameters.limit)}}`,
+            cursor: '{{ifempty(parameters.cursor, undefined)}}',
+        },
+        pagination: {
+            condition:
+                '{{body.has_more && body.next_cursor && temp.remaining > 0 && length(distinct(temp.cursors)) == length(temp.cursors)}}',
+            ...(pageHeaders ? { headers: pageHeaders } : {}),
+            body: { ...body, limit: `{{min(${max}, temp.remaining)}}`, cursor: '{{body.next_cursor}}' },
+        },
+        response: {
+            temp: {
+                remaining: '{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}',
+                cursors: "{{add(ifempty(temp.cursors, parseJSON('[]')), body.next_cursor)}}",
+            },
+            iterate: '{{body.data}}',
+            output: '{{item}}',
+            limit: '{{parameters.limit}}',
+        },
+    };
+}
+
+function saveModule(key, mappableParams, request) {
+    const files = modules[key].codeFiles;
+    save(files.staticParams, []);
+    save(files.mappableParams, mappableParams);
+    save(files.communication, request);
+}
+
+const storeOptions = { filters: mergedStoreFilters, sort: '{{parameters.sort}}' };
+const optionalSearchKey = (cursor) => ({
+    'Idempotency-Key': `{{if(parameters.idempotencyKey, sha256(parameters.idempotencyKey + ':' + ${cursor}), undefined)}}`,
+});
+const include = {
+    name: 'include',
+    type: 'select',
+    label: 'Include Groups',
+    multiple: true,
+    options: storeSearch.include.items.enum.map((value) => ({
+        value,
+        label: value
+            .split('_')
+            .map((word) => word[0].toUpperCase() + word.slice(1))
+            .join(' '),
+    })),
+    advanced: true,
+    default: storeSearch.include.default,
+};
+const idempotencyKey = {
+    name: 'idempotencyKey',
+    type: 'text',
+    label: 'Idempotency Key',
+    advanced: true,
+    validate: { pattern: openapi.paths['/v1/stores/search'].post.parameters[0].schema.pattern },
+    help: 'Reuse a key with the same inputs when retrying the operation.',
+};
+saveModule(
+    'searchStores',
+    [...storeFilterFields, sort, ...searchFields(storeSearch, 3200), include, idempotencyKey],
+    searchRequest(
+        '/v1/stores/search',
+        storeSearch,
+        { ...storeOptions, include: '{{parameters.include}}' },
+        optionalSearchKey("ifempty(parameters.cursor, '')"),
+        optionalSearchKey('body.next_cursor'),
+    ),
+);
+saveModule('countStores', storeFilterFields, {
+    url: '/v1/stores/count',
+    method: 'POST',
+    type: 'json',
+    body: { filters: mergedStoreFilters },
+    response: { output: '{{body}}' },
+});
+
+const appStoresPath = '/v1/apps/{app}/stores';
+const appStores = postSchema(appStoresPath);
+saveModule(
+    'findAppStores',
+    [
+        {
+            name: 'app',
+            label: 'App',
+            type: 'text',
+            required: true,
+            help: 'Shoplist app ID or Shopify App Store handle.',
+        },
+        ...storeFilterFields,
+        sort,
+        ...searchFields(appStores),
+    ],
+    searchRequest('/v1/apps/{{encodeURL(parameters.app)}}/stores', appStores, storeOptions, {
+        'Idempotency-Key': '{{uuid}}',
+    }),
+);
+
+const contactsPath = '/v1/contacts/search';
+const contacts = postSchema(contactsPath);
+saveModule(
+    'findContacts',
+    [
+        ...Object.entries(contactFields).map(([name, label]) => ({
+            name,
+            label,
+            type: 'text',
+            validate: textValidation(contacts.filters.properties[name]),
+        })),
+        ...searchFields(contacts),
+    ],
+    searchRequest(contactsPath, contacts, {
+        filters: Object.fromEntries(
+            Object.keys(contactFields).map((name) => [
+                name,
+                `{{ifempty(trim(ifempty(parameters.${name}, '')), undefined)}}`,
+            ]),
+        ),
+    }),
+);
+
+const revealPath = '/v1/contacts/reveal';
+const reveal = postSchema(revealPath);
+saveModule(
+    'revealContacts',
+    [
+        {
+            ...listField('contact_ids', 'Contact IDs', reveal.contact_ids, 'Enter 1 to 10 distinct contact IDs.'),
+            required: true,
+        },
+        {
+            name: 'max_credits',
+            label: 'Credit Limit',
+            type: 'integer',
+            required: true,
+            default: 0,
+            validate: { min: reveal.max_credits.minimum, max: reveal.max_credits.maximum },
+            help: creditLimitHelp,
+        },
+    ],
+    {
+        url: revealPath,
+        method: 'POST',
+        type: 'json',
+        headers: {
+            'Idempotency-Key':
+                "{{sha256(createJSON(sort(parameters.contact_ids, 'asc')) + ':' + ifempty(parameters.max_credits, 0), 'hex')}}",
+        },
+        body: {
+            contact_ids: '{{parameters.contact_ids}}',
+            max_credits: '{{ifempty(parameters.max_credits, 0)}}',
+        },
+        response: { output: '{{body}}' },
+    },
+);
+
 function field(schema) {
-    if (schema.anyOf) {
-        const variants = schema.anyOf.filter((variant) => variant.type !== 'null');
-        return variants.length === 1 ? field(variants[0]) : { type: 'any' };
+    const alternatives = schema.anyOf ?? schema.oneOf;
+    if (alternatives) {
+        const variants = alternatives.filter((variant) => variant.type !== 'null');
+        if (variants.length === 1) return field(variants[0]);
+        if (variants.every((variant) => variant.type === 'object')) {
+            const names = new Set(variants.flatMap((variant) => Object.keys(variant.properties)));
+            const properties = Object.fromEntries(
+                [...names].map((name) => [
+                    name,
+                    { anyOf: variants.map((variant) => variant.properties[name]).filter(Boolean) },
+                ]),
+            );
+            return { type: 'collection', spec: fields(properties) };
+        }
+        if (variants.length && variants.every((variant) => variant.type === 'string')) return { type: 'text' };
+        return { type: 'any' };
     }
     const type = Array.isArray(schema.type) ? schema.type.find((variant) => variant !== 'null') : schema.type;
     switch (type) {
