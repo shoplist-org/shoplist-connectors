@@ -1,0 +1,18 @@
+{
+    "data": {
+        "object": "app",
+        "id": "e71a3427-e07e-4b23-8208-fba9d7e17c4f",
+        "handle": "example-reviews",
+        "name": "Example Reviews",
+        "app_store_url": "https://apps.shopify.com/example-reviews",
+        "icon_url": null,
+        "developer": {
+            "name": "Example Developer"
+        },
+        "category": "Product reviews",
+        "rating": 4.8,
+        "review_count": 120,
+        "built_for_shopify": true,
+        "has_free_plan": true
+    }
+}

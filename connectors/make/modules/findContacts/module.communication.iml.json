@@ -1,5 +1,5 @@
 {
-    "url": "/v1/contacts/search",
+    "url": "/contacts/search",
     "method": "POST",
     "type": "json",
     "body": {

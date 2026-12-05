@@ -1,5 +1,5 @@
 {
-    "url": "/v1/stores/search",
+    "url": "/stores/search",
     "method": "POST",
     "type": "json",
     "headers": {
@@ -31,7 +31,7 @@
             "cursors": "{{add(ifempty(temp.cursors, parseJSON('[]')), body.next_cursor)}}"
         },
         "iterate": "{{body.data}}",
-        "output": "{{item}}",
+        "output": "{{parseShoplistDates(item, 'first_recorded_at,last_checked_at,apps.items.*.first_detected_at,contact_channels.checked_at')}}",
         "limit": "{{parameters.limit}}"
     }
 }

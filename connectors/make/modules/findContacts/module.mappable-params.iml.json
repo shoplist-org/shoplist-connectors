@@ -36,17 +36,6 @@
         }
     },
     {
-        "name": "limit",
-        "label": "Return First N",
-        "type": "integer",
-        "required": true,
-        "default": 20,
-        "validate": {
-            "min": 1,
-            "max": 50
-        }
-    },
-    {
         "name": "cursor",
         "label": "Cursor",
         "type": "text",
@@ -55,5 +44,17 @@
             "pattern": "^[A-Za-z0-9_-]+$"
         },
         "help": "Use a Shoplist cursor from a previous search with the same inputs."
+    },
+    {
+        "name": "limit",
+        "label": "Limit",
+        "type": "integer",
+        "required": true,
+        "default": 20,
+        "validate": {
+            "min": 1,
+            "max": 2500
+        },
+        "help": "Maximum number of results to return across all pages."
     }
 ]

@@ -22,7 +22,7 @@
         "help": "Shoplist category IDs.",
         "type": "select",
         "multiple": true,
-        "options": "rpc://listCategories",
+        "options": "rpc://listCategories?limit=500",
         "validate": {
             "maxItems": 250
         }
@@ -79,7 +79,7 @@
     },
     {
         "name": "filters",
-        "label": "Advanced Filters (JSON)",
+        "label": "Advanced filters (JSON)",
         "type": "json",
         "advanced": true,
         "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."

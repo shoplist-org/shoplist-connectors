@@ -28,10 +28,26 @@
             }
         },
         "endpoint": {},
-        "function": {},
+        "function": {
+            "shoplistBase64Url": {
+                "codeFiles": {
+                    "code": "functions/shoplistBase64Url/function.code.js"
+                }
+            },
+            "shoplistApiRequest": {
+                "codeFiles": {
+                    "code": "functions/shoplistApiRequest/function.code.js"
+                }
+            },
+            "parseShoplistDates": {
+                "codeFiles": {
+                    "code": "functions/parseShoplistDates/function.code.js"
+                }
+            }
+        },
         "module": {
             "searchStores": {
-                "label": "Find Stores",
+                "label": "Find stores",
                 "description": "Find Shopify stores by country, category, apps, traffic and more.",
                 "moduleType": "search",
                 "connection": "oauth",
@@ -40,12 +56,14 @@
                     "staticParams": "modules/searchStores/module.params.iml.json",
                     "mappableParams": "modules/searchStores/module.mappable-params.iml.json",
                     "communication": "modules/searchStores/module.communication.iml.json",
-                    "interface": "modules/searchStores/module.interface.iml.json"
+                    "interface": "modules/searchStores/module.interface.iml.json",
+                    "scope": "modules/searchStores/module.scope.iml.json",
+                    "samples": "modules/searchStores/module.samples.iml.json"
                 }
             },
             "getStore": {
-                "label": "Find Store",
-                "description": "Find a Shopify store by domain or Shoplist store ID.",
+                "label": "Get a store",
+                "description": "Get a Shopify store by domain or Shoplist store ID.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -54,12 +72,14 @@
                     "staticParams": "modules/getStore/module.params.iml.json",
                     "mappableParams": "modules/getStore/module.mappable-params.iml.json",
                     "communication": "modules/getStore/module.communication.iml.json",
-                    "interface": "modules/getStore/module.interface.iml.json"
+                    "interface": "modules/getStore/module.interface.iml.json",
+                    "scope": "modules/getStore/module.scope.iml.json",
+                    "samples": "modules/getStore/module.samples.iml.json"
                 }
             },
             "enrichDomains": {
-                "label": "Enrich Domains",
-                "description": "Get Shoplist data for up to 100 store domains at once.",
+                "label": "Enrich domains",
+                "description": "Get Shoplist data for up to 100 store domains or storefront URLs at once.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -68,11 +88,13 @@
                     "staticParams": "modules/enrichDomains/module.params.iml.json",
                     "mappableParams": "modules/enrichDomains/module.mappable-params.iml.json",
                     "communication": "modules/enrichDomains/module.communication.iml.json",
-                    "interface": "modules/enrichDomains/module.interface.iml.json"
+                    "interface": "modules/enrichDomains/module.interface.iml.json",
+                    "scope": "modules/enrichDomains/module.scope.iml.json",
+                    "samples": "modules/enrichDomains/module.samples.iml.json"
                 }
             },
             "countStores": {
-                "label": "Count Stores",
+                "label": "Count stores",
                 "description": "Get the number of Shopify stores that match your filters.",
                 "moduleType": "action",
                 "actionCrud": "read",
@@ -82,12 +104,14 @@
                     "staticParams": "modules/countStores/module.params.iml.json",
                     "mappableParams": "modules/countStores/module.mappable-params.iml.json",
                     "communication": "modules/countStores/module.communication.iml.json",
-                    "interface": "modules/countStores/module.interface.iml.json"
+                    "interface": "modules/countStores/module.interface.iml.json",
+                    "scope": "modules/countStores/module.scope.iml.json",
+                    "samples": "modules/countStores/module.samples.iml.json"
                 }
             },
             "getApp": {
-                "label": "Find App",
-                "description": "Find a Shopify app by Shoplist app ID or App Store handle.",
+                "label": "Get an app",
+                "description": "Get a Shopify app by Shoplist app ID or Shopify App Store handle.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -96,12 +120,14 @@
                     "staticParams": "modules/getApp/module.params.iml.json",
                     "mappableParams": "modules/getApp/module.mappable-params.iml.json",
                     "communication": "modules/getApp/module.communication.iml.json",
-                    "interface": "modules/getApp/module.interface.iml.json"
+                    "interface": "modules/getApp/module.interface.iml.json",
+                    "scope": "modules/getApp/module.scope.iml.json",
+                    "samples": "modules/getApp/module.samples.iml.json"
                 }
             },
             "findContacts": {
-                "label": "Find Contacts",
-                "description": "Find people at stores your team has unlocked in Shoplist. Reveal Contacts returns their email and phone.",
+                "label": "Find contacts",
+                "description": "Find masked contact previews for stores your team has unlocked in Shoplist.",
                 "moduleType": "search",
                 "connection": "oauth",
                 "altConnection": "apiKey",
@@ -109,12 +135,14 @@
                     "staticParams": "modules/findContacts/module.params.iml.json",
                     "mappableParams": "modules/findContacts/module.mappable-params.iml.json",
                     "communication": "modules/findContacts/module.communication.iml.json",
-                    "interface": "modules/findContacts/module.interface.iml.json"
+                    "interface": "modules/findContacts/module.interface.iml.json",
+                    "scope": "modules/findContacts/module.scope.iml.json",
+                    "samples": "modules/findContacts/module.samples.iml.json"
                 }
             },
             "revealContacts": {
-                "label": "Reveal Contacts",
-                "description": "Get available email addresses and phone numbers for up to 10 contact IDs.",
+                "label": "Reveal contacts",
+                "description": "Get available email addresses and phone numbers for up to 10 contact IDs at unlocked stores.",
                 "moduleType": "action",
                 "actionCrud": "read",
                 "connection": "oauth",
@@ -123,12 +151,14 @@
                     "staticParams": "modules/revealContacts/module.params.iml.json",
                     "mappableParams": "modules/revealContacts/module.mappable-params.iml.json",
                     "communication": "modules/revealContacts/module.communication.iml.json",
-                    "interface": "modules/revealContacts/module.interface.iml.json"
+                    "interface": "modules/revealContacts/module.interface.iml.json",
+                    "scope": "modules/revealContacts/module.scope.iml.json",
+                    "samples": "modules/revealContacts/module.samples.iml.json"
                 }
             },
             "findAppStores": {
-                "label": "Find Stores Using App",
-                "description": "Find every Shopify store running an app. Filter the results by country, category and more.",
+                "label": "Find stores using an app",
+                "description": "Find Shopify stores that use an app and filter by country, category, and more.",
                 "moduleType": "search",
                 "connection": "oauth",
                 "altConnection": "apiKey",
@@ -136,13 +166,29 @@
                     "staticParams": "modules/findAppStores/module.params.iml.json",
                     "mappableParams": "modules/findAppStores/module.mappable-params.iml.json",
                     "communication": "modules/findAppStores/module.communication.iml.json",
-                    "interface": "modules/findAppStores/module.interface.iml.json"
+                    "interface": "modules/findAppStores/module.interface.iml.json",
+                    "scope": "modules/findAppStores/module.scope.iml.json",
+                    "samples": "modules/findAppStores/module.samples.iml.json"
+                }
+            },
+            "makeApiCall": {
+                "label": "Make an API Call",
+                "description": "Performs an arbitrary authorized API call.",
+                "moduleType": "universal",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/makeApiCall/module.params.iml.json",
+                    "mappableParams": "modules/makeApiCall/module.mappable-params.iml.json",
+                    "communication": "modules/makeApiCall/module.communication.iml.json",
+                    "interface": "modules/makeApiCall/module.interface.iml.json",
+                    "samples": "modules/makeApiCall/module.samples.iml.json"
                 }
             }
         },
         "rpc": {
             "listCategories": {
-                "label": "List Categories",
+                "label": "List categories",
                 "connection": "oauth",
                 "altConnection": "apiKey",
                 "codeFiles": {

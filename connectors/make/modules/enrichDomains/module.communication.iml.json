@@ -1,5 +1,5 @@
 {
-    "url": "/v1/stores/enrich",
+    "url": "/stores/enrich",
     "method": "POST",
     "type": "json",
     "headers": {
@@ -10,6 +10,6 @@
         "include": "{{parameters.include}}"
     },
     "response": {
-        "output": "{{body}}"
+        "output": "{{parseShoplistDates(body, 'data.*.store.first_recorded_at,data.*.store.last_checked_at,data.*.store.apps.items.*.first_detected_at,data.*.store.contact_channels.checked_at')}}"
     }
 }

@@ -29,7 +29,7 @@
         "help": "Shoplist category IDs.",
         "type": "select",
         "multiple": true,
-        "options": "rpc://listCategories",
+        "options": "rpc://listCategories?limit=500",
         "validate": {
             "maxItems": 250
         }
@@ -85,13 +85,6 @@
         "type": "boolean"
     },
     {
-        "name": "filters",
-        "label": "Advanced Filters (JSON)",
-        "type": "json",
-        "advanced": true,
-        "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."
-    },
-    {
         "name": "sort",
         "label": "Sort",
         "type": "select",
@@ -112,15 +105,49 @@
         ]
     },
     {
-        "name": "limit",
-        "label": "Return First N",
-        "type": "integer",
-        "required": true,
-        "default": 25,
-        "validate": {
-            "min": 1,
-            "max": 100
-        }
+        "name": "filters",
+        "label": "Advanced filters (JSON)",
+        "type": "json",
+        "advanced": true,
+        "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."
+    },
+    {
+        "name": "include",
+        "type": "select",
+        "label": "Include Groups",
+        "multiple": true,
+        "options": [
+            {
+                "value": "location",
+                "label": "Location"
+            },
+            {
+                "value": "company",
+                "label": "Company"
+            },
+            {
+                "value": "traffic",
+                "label": "Traffic"
+            },
+            {
+                "value": "apps",
+                "label": "Apps"
+            },
+            {
+                "value": "contact_channels",
+                "label": "Contact Channels"
+            },
+            {
+                "value": "social",
+                "label": "Social"
+            },
+            {
+                "value": "storefront",
+                "label": "Storefront"
+            }
+        ],
+        "advanced": true,
+        "default": ["location", "company", "traffic", "apps"]
     },
     {
         "name": "cursor",
@@ -131,5 +158,17 @@
             "pattern": "^[A-Za-z0-9_-]+$"
         },
         "help": "Use a Shoplist cursor from a previous search with the same inputs."
+    },
+    {
+        "name": "limit",
+        "label": "Limit",
+        "type": "integer",
+        "required": true,
+        "default": 25,
+        "validate": {
+            "min": 1,
+            "max": 3200
+        },
+        "help": "Maximum number of results to return across all pages."
     }
 ]

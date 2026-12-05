@@ -1,5 +1,5 @@
 {
-    "url": "/v1/contacts/reveal",
+    "url": "/contacts/reveal",
     "method": "POST",
     "type": "json",
     "headers": {

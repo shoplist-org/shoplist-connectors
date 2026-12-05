@@ -1,11 +1,11 @@
 {
-    "url": "/v1/stores/count",
+    "url": "/stores/count",
     "method": "POST",
     "type": "json",
     "body": {
         "filters": "{{toCollection(merge(toArray(omit(ifempty(parameters.filters, parseJSON('{}')), if(length(ifempty(parameters.countries, parseJSON('[]'))) > 0, 'countries', ''), if(length(ifempty(parameters.categories, parseJSON('[]'))) > 0, 'categories', ''), if(length(ifempty(parameters.apps_any, parseJSON('[]'))) > 0, 'apps_any', ''), if(length(ifempty(parameters.traffic_tiers, parseJSON('[]'))) > 0, 'traffic_tiers', ''), if(ifempty(parameters.shopify_plus_only, null) != null, 'shopify_plus_only', ''), if(ifempty(parameters.require_email, null) != null, 'require_email', ''), if(ifempty(parameters.require_phone, null) != null, 'require_phone', ''))), toArray(pick(parameters, if(length(ifempty(parameters.countries, parseJSON('[]'))) > 0, 'countries', ''), if(length(ifempty(parameters.categories, parseJSON('[]'))) > 0, 'categories', ''), if(length(ifempty(parameters.apps_any, parseJSON('[]'))) > 0, 'apps_any', ''), if(length(ifempty(parameters.traffic_tiers, parseJSON('[]'))) > 0, 'traffic_tiers', ''), if(ifempty(parameters.shopify_plus_only, null) != null, 'shopify_plus_only', ''), if(ifempty(parameters.require_email, null) != null, 'require_email', ''), if(ifempty(parameters.require_phone, null) != null, 'require_phone', '')))), 'key', 'value')}}"
     },
     "response": {
-        "output": "{{body}}"
+        "output": "{{parseShoplistDates(body, 'data.counted_at')}}"
     }
 }

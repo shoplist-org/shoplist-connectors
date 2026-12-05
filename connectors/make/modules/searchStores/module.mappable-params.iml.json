@@ -22,7 +22,7 @@
         "help": "Shoplist category IDs.",
         "type": "select",
         "multiple": true,
-        "options": "rpc://listCategories",
+        "options": "rpc://listCategories?limit=500",
         "validate": {
             "maxItems": 250
         }
@@ -78,13 +78,6 @@
         "type": "boolean"
     },
     {
-        "name": "filters",
-        "label": "Advanced Filters (JSON)",
-        "type": "json",
-        "advanced": true,
-        "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."
-    },
-    {
         "name": "sort",
         "label": "Sort",
         "type": "select",
@@ -105,25 +98,11 @@
         ]
     },
     {
-        "name": "limit",
-        "label": "Return First N",
-        "type": "integer",
-        "required": true,
-        "default": 25,
-        "validate": {
-            "min": 1,
-            "max": 3200
-        }
-    },
-    {
-        "name": "cursor",
-        "label": "Cursor",
-        "type": "text",
+        "name": "filters",
+        "label": "Advanced filters (JSON)",
+        "type": "json",
         "advanced": true,
-        "validate": {
-            "pattern": "^[A-Za-z0-9_-]+$"
-        },
-        "help": "Use a Shoplist cursor from a previous search with the same inputs."
+        "help": "Enter a Shoplist filter object. Form fields take priority over this JSON."
     },
     {
         "name": "include",
@@ -172,5 +151,27 @@
             "pattern": "^[!-~]{1,255}$"
         },
         "help": "Reuse a key with the same inputs when retrying the operation."
+    },
+    {
+        "name": "cursor",
+        "label": "Cursor",
+        "type": "text",
+        "advanced": true,
+        "validate": {
+            "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "help": "Use a Shoplist cursor from a previous search with the same inputs."
+    },
+    {
+        "name": "limit",
+        "label": "Limit",
+        "type": "integer",
+        "required": true,
+        "default": 25,
+        "validate": {
+            "min": 1,
+            "max": 3200
+        },
+        "help": "Maximum number of results to return across all pages."
     }
 ]

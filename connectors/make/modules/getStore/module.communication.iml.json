@@ -1,11 +1,11 @@
 {
-    "url": "/v1/stores/{{encodeURL(parameters.store)}}",
+    "url": "/stores/{{encodeURL(parameters.store)}}",
     "encodeUrl": false,
     "method": "GET",
     "qs": {
         "include": "{{if(length(parameters.include) > 0, join(parameters.include, ','), undefined)}}"
     },
     "response": {
-        "output": "{{body}}"
+        "output": "{{parseShoplistDates(body, 'data.first_recorded_at,data.last_checked_at,data.apps.items.*.first_detected_at,data.contact_channels.checked_at')}}"
     }
 }

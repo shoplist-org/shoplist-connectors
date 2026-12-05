@@ -3,5 +3,6 @@
     "stores:read": "Search, count, and enrich stores.",
     "apps:read": "Read Shopify App Store listings.",
     "contacts:search": "Find masked contact previews.",
-    "contacts:reveal": "Read available contact details for unlocked stores."
+    "contacts:reveal": "Read available contact details for unlocked stores.",
+    "usage:read": "Read API usage and billing-period allowances."
 }

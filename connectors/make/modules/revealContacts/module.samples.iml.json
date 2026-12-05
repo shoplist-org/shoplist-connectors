@@ -1,0 +1,24 @@
+{
+    "data": [
+        {
+            "contact_id": "07a00000-0000-4000-8000-000000000006",
+            "outcome": "revealed",
+            "contact": {
+                "object": "contact",
+                "id": "07a00000-0000-4000-8000-000000000006",
+                "store_id": "07a00000-0000-4000-8000-000000000004",
+                "masked_name": "Taylor O.",
+                "title": "Director of Operations",
+                "seniority": "Director",
+                "has_email": true,
+                "has_phone": false,
+                "has_linkedin": false,
+                "revealed": true,
+                "full_name": "Taylor Orchard",
+                "email": "taylor@example.test",
+                "phone": null,
+                "linkedin_url": null
+            }
+        }
+    ]
+}

@@ -1,0 +1,26 @@
+{
+    "temp": {
+        "request": "{{shoplistApiRequest(parameters.url, parameters.headers)}}"
+    },
+    "url": "{{temp.request.path}}",
+    "method": "{{parameters.method}}",
+    "encodeUrl": false,
+    "headers": {
+        "{{...}}": "{{temp.request.headers}}"
+    },
+    "qs": {
+        "{{...}}": "{{toCollection(ifempty(parameters.qs, emptyarray), 'key', 'value')}}"
+    },
+    "type": "json",
+    "body": "{{parameters.body}}",
+    "response": {
+        "output": {
+            "statusCode": "{{statusCode}}",
+            "headers": "{{headers}}",
+            "body": "{{body}}"
+        }
+    },
+    "log": {
+        "sanitize": ["request.headers", "request.qs", "request.body", "response.headers.set-cookie"]
+    }
+}

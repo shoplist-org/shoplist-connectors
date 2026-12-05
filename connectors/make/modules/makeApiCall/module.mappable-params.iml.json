@@ -1,0 +1,101 @@
+[
+    {
+        "name": "url",
+        "label": "URL",
+        "type": "text",
+        "required": true,
+        "validate": {
+            "max": 500
+        },
+        "help": "Enter a path relative to `https://api.shoplist.co/v1`, for example `/taxonomy`. Add query parameters below."
+    },
+    {
+        "name": "method",
+        "label": "Method",
+        "type": "select",
+        "required": true,
+        "default": "GET",
+        "options": [
+            {
+                "value": "GET",
+                "label": "GET"
+            },
+            {
+                "value": "POST",
+                "label": "POST"
+            },
+            {
+                "value": "PUT",
+                "label": "PUT"
+            },
+            {
+                "value": "PATCH",
+                "label": "PATCH"
+            },
+            {
+                "value": "DELETE",
+                "label": "DELETE"
+            }
+        ]
+    },
+    {
+        "name": "headers",
+        "label": "Headers",
+        "help": "The connection supplies the Authorization header.",
+        "type": "array",
+        "labels": {
+            "add": "Add header"
+        },
+        "spec": {
+            "type": "collection",
+            "label": "header",
+            "spec": [
+                {
+                    "name": "key",
+                    "label": "Name",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "name": "value",
+                    "label": "Value",
+                    "type": "text",
+                    "required": true
+                }
+            ]
+        }
+    },
+    {
+        "name": "qs",
+        "label": "Query parameters",
+        "help": "Enter names and values without URL encoding.",
+        "type": "array",
+        "labels": {
+            "add": "Add parameter"
+        },
+        "spec": {
+            "type": "collection",
+            "label": "parameter",
+            "spec": [
+                {
+                    "name": "key",
+                    "label": "Name",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "name": "value",
+                    "label": "Value",
+                    "type": "text",
+                    "required": true
+                }
+            ]
+        }
+    },
+    {
+        "name": "body",
+        "label": "Body",
+        "type": "json",
+        "help": "Enter JSON or map JSON text from **JSON > Create JSON** for requests that need a body."
+    }
+]

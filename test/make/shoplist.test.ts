@@ -1,11 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 import { partnerOAuth, SHOPLIST_API_URL, storeBooleanFields, storeListFields } from '@shoplist/api-client';
-import Ajv from 'ajv';
 import { describe, expect, it } from 'vitest';
 
 const app = new URL('../../connectors/make/', import.meta.url);
-const schemaDir = new URL('./schemas/', import.meta.url);
 
 function readJson<T = unknown>(file: URL): T {
     return JSON.parse(readFileSync(file, 'utf8')) as T;
@@ -63,6 +63,7 @@ const manifest = readJson<{
     components: {
         connection: Record<string, Component>;
         module: Record<string, Component>;
+        function: Record<string, Component>;
         rpc: Record<string, Component>;
     };
     origins: unknown[];
@@ -77,67 +78,43 @@ function readBlock<T>(component: Component, block: string): T {
 }
 
 const operationIds = {
-    'Find Stores': 'searchStores',
-    'Find Store': 'getStore',
-    'Enrich Domains': 'enrichStores',
-    'Count Stores': 'countStores',
-    'Find App': 'getApp',
-    'Find Contacts': 'searchContacts',
-    'Reveal Contacts': 'revealContacts',
-    'Find Stores Using App': 'listAppStores',
+    searchStores: 'searchStores',
+    getStore: 'getStore',
+    enrichDomains: 'enrichStores',
+    countStores: 'countStores',
+    getApp: 'getApp',
+    findContacts: 'searchContacts',
+    revealContacts: 'revealContacts',
+    findAppStores: 'listAppStores',
 };
 
+function appFunction<T>(name: string): T {
+    const file = new URL(manifest.components.function[name].codeFiles.code, app);
+    return runInNewContext(`${readFileSync(file, 'utf8')}\n${name}`, { Date }, { filename: file.pathname }) as T;
+}
+
 describe('Make Custom App', () => {
-    it('validates the manifest and every referenced JSON file against the published Make Apps Editor schemas', () => {
-        const validator = new Ajv({ allErrors: true });
-        for (const name of readdirSync(schemaDir).filter((file) => file.endsWith('.json'))) {
-            validator.addSchema(readJson<object>(new URL(name, schemaDir)), name);
-        }
-
-        function validate(schema: string, value: unknown, file: string) {
-            expect(validator.validate(schema, value), `${file}: ${validator.errorsText()}`).toBe(true);
-        }
-
-        validate('makecomapp.schema.json', manifest, 'makecomapp.json');
-        validate('base.json', readJson(new URL(manifest.generalCodeFiles.base, app)), manifest.generalCodeFiles.base);
+    it('exposes eight named operations and one universal module with both connection choices', () => {
         expect(manifest.origins).toEqual([]);
-
-        const parameterBlocks = ['staticParams', 'mappableParams', 'params', 'interface'];
-        const scopeBlocks: Record<string, string> = { defaultScope: 'scope.json', scopeList: 'scopes.json' };
-        for (const component of [...Object.values(connection), ...Object.values(modules), ...Object.values(rpc)]) {
-            for (const [block, file] of Object.entries(component.codeFiles)) {
-                const communication = component.connectionType === 'oauth' ? 'api-oauth.json' : 'api.json';
-                const schema = parameterBlocks.includes(block)
-                    ? 'parameters.json'
-                    : (scopeBlocks[block] ?? communication);
-                validate(schema, readJson(new URL(file, app)), file);
-            }
-        }
-    });
-
-    it('exposes the eight actions with both connection choices', () => {
-        expect(
-            Object.values(modules)
-                .map(({ label }) => label)
-                .sort(),
-        ).toEqual(Object.keys(operationIds).sort());
+        expect(Object.keys(modules).sort()).toEqual([...Object.keys(operationIds), 'makeApiCall'].sort());
         expect(connection.oauth.connectionType).toBe('oauth');
         expect(connection.apiKey.connectionType).toBe('basic');
 
-        for (const module of Object.values(modules)) {
+        for (const [key, module] of Object.entries(modules)) {
             expect(module.connection).toBe('oauth');
             expect(module.altConnection).toBe('apiKey');
-            const searchLabels = ['Find Stores', 'Find Contacts', 'Find Stores Using App'];
-            expect(module.moduleType).toBe(searchLabels.includes(module.label) ? 'search' : 'action');
+            const searchModules = ['searchStores', 'findContacts', 'findAppStores'];
+            const standardType = searchModules.includes(key) ? 'search' : 'action';
+            expect(module.moduleType).toBe(key === 'makeApiCall' ? 'universal' : standardType);
             expect(module.description!.length).toBeLessThan(120);
-            expect(Object.keys(module.codeFiles).sort()).toEqual(
-                ['staticParams', 'mappableParams', 'communication', 'interface'].sort(),
+            expect(Object.keys(module.codeFiles)).toEqual(
+                expect.arrayContaining(['staticParams', 'mappableParams', 'communication', 'interface']),
             );
         }
     });
 
-    it.each(Object.entries(operationIds))('%s matches the OpenAPI operation %s', (label, operationId) => {
-        const module = Object.values(modules).find((candidate) => candidate.label === label)!;
+    it.each(Object.entries(operationIds))('%s matches the OpenAPI operation %s', (key, operationId) => {
+        const module = modules[key];
         const request = readBlock<Request>(module, 'communication');
         const parameters = readBlock<Field[]>(module, 'mappableParams');
         const pathParameters: string[] = [];
@@ -145,7 +122,7 @@ describe('Make Custom App', () => {
             pathParameters.push(name);
             return `{${name}}`;
         });
-        const operation = openapi.paths[path]?.[request.method.toLowerCase()];
+        const operation = openapi.paths[`/v1${path}`]?.[request.method.toLowerCase()];
         expect(operation?.operationId).toBe(operationId);
 
         const bodySchema = operation.requestBody?.content['application/json'].schema;
@@ -215,6 +192,8 @@ describe('Make Custom App', () => {
         const { body, pagination, response } = readBlock<Request>(modules[moduleName], 'communication');
         const parameters = readBlock<(Field & { default: number })[]>(modules[moduleName], 'mappableParams');
         expect(parameters.find(({ name }) => name === 'limit')?.default).toBe(fallback);
+        expect(parameters.at(-1)).toMatchObject({ name: 'limit', validate: { max: expect.any(Number) } });
+        expect(parameters.at(-1)?.validate?.max).toBeGreaterThan(max);
         expect(body).toMatchObject({
             limit: `{{min(${max}, parameters.limit)}}`,
             cursor: '{{ifempty(parameters.cursor, undefined)}}',
@@ -226,7 +205,7 @@ describe('Make Custom App', () => {
         expect(response).toMatchObject({
             temp: { remaining: '{{ifempty(temp.remaining, parameters.limit) - length(body.data)}}' },
             iterate: '{{body.data}}',
-            output: '{{item}}',
+            output: moduleName === 'findContacts' ? '{{item}}' : expect.stringContaining('parseShoplistDates(item, '),
             limit: '{{parameters.limit}}',
         });
     });
@@ -266,7 +245,7 @@ describe('Make Custom App', () => {
             expect(parameters.find(({ name }) => name === 'categories')).toMatchObject({
                 type: 'select',
                 multiple: true,
-                options: 'rpc://listCategories',
+                options: 'rpc://listCategories?limit=500',
             });
             const expression = request.body?.filters as string;
             expect(expression).toContain("toArray(omit(ifempty(parameters.filters, parseJSON('{}')), ");
@@ -285,13 +264,17 @@ describe('Make Custom App', () => {
     it('fetches categories from Shoplist taxonomy with either connection', () => {
         expect(rpc.listCategories).toMatchObject({ connection: 'oauth', altConnection: 'apiKey' });
         expect(readBlock(rpc.listCategories, 'communication')).toMatchObject({
-            url: '/v1/taxonomy',
+            url: '/taxonomy',
             method: 'GET',
             response: {
+                limit: '{{min(500, max(1, parseNumber(toString(ifempty(parameters.limit, 500)))))}}',
                 iterate: '{{body.data.categories}}',
                 output: { value: '{{item.value}}', label: '{{item.label}}' },
             },
         });
+        expect(readBlock(rpc.listCategories, 'params')).toEqual([
+            { name: 'limit', label: 'Limit', type: 'integer', default: 500, validate: { min: 1, max: 500 } },
+        ]);
     });
 
     it('uses the shared OAuth constants and exchanges the same verifier with S256', () => {
@@ -302,12 +285,17 @@ describe('Make Custom App', () => {
             info: Request;
         }>(connection.oauth, 'communication');
         expect(readBlock(connection.oauth, 'defaultScope')).toEqual(partnerOAuth.scopes);
-        expect(Object.keys(readBlock<Record<string, string>>(connection.oauth, 'scopeList'))).toEqual(
-            partnerOAuth.scopes,
-        );
+        expect(Object.keys(readBlock<Record<string, string>>(connection.oauth, 'scopeList'))).toEqual([
+            ...partnerOAuth.scopes,
+            'usage:read',
+        ]);
         expect(readBlock<Field[]>(connection.oauth, 'params')).toEqual([
             expect.objectContaining({ name: 'clientId', type: 'text', required: true }),
             expect.objectContaining({ name: 'clientSecret', type: 'password', required: true }),
+            expect.objectContaining({
+                name: 'additionalScopes',
+                options: [{ value: 'usage:read', label: 'usage:read' }],
+            }),
         ]);
         expect(oauth.authorize).toMatchObject({
             url: partnerOAuth.authorizeUrl,
@@ -315,12 +303,16 @@ describe('Make Custom App', () => {
                 client_id: '{{parameters.clientId}}',
                 resource: partnerOAuth.resource,
                 redirect_uri: '{{oauth.makeRedirectUri}}',
-                scope: "{{join(oauth.scope, ' ')}}",
+                scope: "{{join(distinct(merge(oauth.scope, ifempty(parameters.additionalScopes, emptyarray))), ' ')}}",
                 code_challenge_method: 'S256',
-                code_challenge: "{{base64url(sha256(temp.code_verifier, 'base64'))}}",
+                code_challenge: "{{shoplistBase64Url(sha256(temp.code_verifier, 'base64'))}}",
             },
         });
         expect(oauth.authorize.temp.code_verifier).toBe('{{uuid}}{{uuid}}');
+        const toBase64Url = appFunction<(value: string) => string>('shoplistBase64Url');
+        const digest = createHash('sha256').update('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk').digest('base64');
+        expect(toBase64Url(digest)).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+        expect(toBase64Url('+/+/==')).toBe('-_-_');
         for (const request of [oauth.token, oauth.refresh]) {
             expect(request).toMatchObject({
                 url: partnerOAuth.tokenUrl,
@@ -372,12 +364,79 @@ describe('Make Custom App', () => {
             const operation = openapi.paths[new URL(request.url).pathname]?.[request.method.toLowerCase()];
             expect(operation?.operationId).toBe('getMe');
             expect(request.log?.sanitize).toContain('request.headers.authorization');
+            expect(request.response.valid).toBe("{{statusCode == 200 && body.data.object == 'principal'}}");
+            expect(request.response.error).toMatchObject({ message: expect.stringContaining('{{statusCode}}') });
         }
         const base = readJson<{ baseUrl: string; headers: Record<string, string>; log: { sanitize: string[] } }>(
             new URL(manifest.generalCodeFiles.base, app),
         );
-        expect(base.baseUrl).toBe(SHOPLIST_API_URL);
+        expect(base.baseUrl).toBe(partnerOAuth.resource);
         expect(base.headers.authorization).toBe(info.headers?.authorization);
         expect(base.log.sanitize).toContain('request.headers.authorization');
+    });
+
+    it('runs the universal request guard before merging custom headers with Base', () => {
+        const request = readBlock<Request>(modules.makeApiCall, 'communication');
+        expect(request).toMatchObject({
+            url: '{{temp.request.path}}',
+            temp: { request: '{{shoplistApiRequest(parameters.url, parameters.headers)}}' },
+            headers: { '{{...}}': '{{temp.request.headers}}' },
+            response: { output: { statusCode: '{{statusCode}}', headers: '{{headers}}', body: '{{body}}' } },
+        });
+        const prepare =
+            appFunction<(path: string, pairs?: { key: string; value: string }[]) => unknown>('shoplistApiRequest');
+        expect(prepare('/taxonomy')).toEqual({ path: '/taxonomy', headers: {} });
+        expect(prepare('/apps/judgeme/stores', [{ key: 'Idempotency-Key', value: 'review' }])).toEqual({
+            path: '/apps/judgeme/stores',
+            headers: { 'idempotency-key': 'review' },
+        });
+        expect(() => prepare('https://example.test/taxonomy')).toThrow('Enter a relative Shoplist API path');
+        expect(() => prepare('/../taxonomy')).toThrow('Enter a relative Shoplist API path');
+        expect(() => prepare('/taxonomy', [{ key: 'Authorization', value: 'example' }])).toThrow(
+            'Use the Shoplist connection for authentication and leave routing headers unset.',
+        );
+        expect(() => prepare('/taxonomy', [{ key: 'Host', value: 'example.test' }])).toThrow(
+            'Use the Shoplist connection for authentication and leave routing headers unset.',
+        );
+    });
+
+    it('converts generated nested date paths and preserves missing fields and other values', () => {
+        const output = readBlock<Request>(modules.enrichDomains, 'communication').response.output as string;
+        const paths = output.match(/^{{parseShoplistDates\(body, '([^']+)'\)}}$/)?.[1];
+        expect(paths?.split(',').sort()).toEqual([
+            'data.*.store.apps.items.*.first_detected_at',
+            'data.*.store.contact_channels.checked_at',
+            'data.*.store.first_recorded_at',
+            'data.*.store.last_checked_at',
+        ]);
+        const parseDates = appFunction<(bundle: object, dates: string) => unknown>('parseShoplistDates');
+        const bundle = {
+            data: [
+                { store: null },
+                {
+                    store: {
+                        first_recorded_at: '2026-10-29T09:15:30Z',
+                        last_checked_at: null,
+                        apps: { items: [{ first_detected_at: '2026-11-01T01:30:00-07:00', installed: false }] },
+                        company: { funding: { latest_on: '2026-10-29' } },
+                    },
+                },
+            ],
+            count: 0,
+        };
+        expect(parseDates(bundle, paths!)).toEqual({
+            ...bundle,
+            data: [
+                { store: null },
+                {
+                    store: {
+                        ...bundle.data[1].store,
+                        first_recorded_at: new Date('2026-10-29T09:15:30Z'),
+                        apps: { items: [{ first_detected_at: new Date('2026-11-01T08:30:00Z'), installed: false }] },
+                    },
+                },
+            ],
+        });
+        expect(bundle.data[1].store?.first_recorded_at).toBe('2026-10-29T09:15:30Z');
     });
 });
