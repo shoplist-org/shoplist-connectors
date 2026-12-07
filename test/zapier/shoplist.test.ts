@@ -165,6 +165,21 @@ describe('Shoplist Zapier actions', () => {
         await expect(testApp(findStores.operation.perform, { authData })).resolves.toEqual([]);
     });
 
+    it('drops the empty inputs Zapier no longer cleans, so blank optional fields keep their defaults', async () => {
+        shoplist()
+            .post('/v1/stores/search', { filters: {}, limit: 25, sort: 'top' })
+            .reply(200, { data: [], has_more: false, next_cursor: null });
+
+        expect(findStores.operation).toHaveProperty('cleanInputData', false);
+        await expect(
+            testApp(findStores.operation.perform, {
+                authData,
+                // Blank values as Zapier now passes them, which the typed input does not allow.
+                inputData: { limit: '', sort: '', cursor: '', filters: '', categories: [''], has_email: null } as never,
+            }),
+        ).resolves.toEqual([]);
+    });
+
     it('rejects an out-of-range result limit before sending a request', async () => {
         await expect(testApp(findStores.operation.perform, { authData, inputData: { limit: 101 } })).rejects.toThrow(
             'Return First N must be an integer from 1 to 100.',
