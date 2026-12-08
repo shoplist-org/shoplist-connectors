@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-import { partnerOAuth, SHOPLIST_API_URL, storeBooleanFields, storeListFields } from '@shoplist/api-client';
+import {
+    CONNECTOR_USER_AGENTS,
+    partnerOAuth,
+    SHOPLIST_API_URL,
+    storeBooleanFields,
+    storeListFields,
+} from '@shoplist/api-client';
 import { describe, expect, it } from 'vitest';
 
 const app = new URL('../../connectors/make/', import.meta.url);
@@ -102,6 +108,20 @@ function evaluateIml<T>(expression: string, values: Record<string, unknown>): T 
 }
 
 describe('Make Custom App', () => {
+    it('sends the shared Make user agent from every file that sets one', () => {
+        const files = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(
+            (file) => file.endsWith('.json') && !file.includes('node_modules'),
+        );
+        const agents = files.flatMap((file) =>
+            [...readFileSync(new URL(file, app), 'utf8').matchAll(/"user-agent":\s*"([^"]*)"/gi)].map(([, agent]) => [
+                file,
+                agent,
+            ]),
+        );
+        expect(agents.length).toBeGreaterThanOrEqual(3);
+        for (const [file, agent] of agents) expect(agent, file).toBe(CONNECTOR_USER_AGENTS.make);
+    });
+
     it('ships no custom IML functions or references', () => {
         expect(manifest.components.function).toEqual({});
         expect(existsSync(new URL('functions/', app))).toBe(false);

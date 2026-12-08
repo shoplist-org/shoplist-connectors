@@ -2,7 +2,8 @@
     "url": "https://api.shoplist.co/v1/me",
     "method": "GET",
     "headers": {
-        "authorization": "Bearer {{parameters.apiKey}}"
+        "authorization": "Bearer {{parameters.apiKey}}",
+        "user-agent": "shoplist-make"
     },
     "followRedirects": false,
     "followAllRedirects": false,

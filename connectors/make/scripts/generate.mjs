@@ -1,9 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import connectorFields from '../../../packages/client/src/connector-fields.ts';
+import { CONNECTOR_USER_AGENTS } from '../../../packages/client/src/index.ts';
 import shoplistOAuth from '../../../packages/client/src/oauth.ts';
 
 const { partnerOAuth } = shoplistOAuth;
+// base.iml.json and the API-key connection send it too; the Make test holds them to this value.
+const userAgent = CONNECTOR_USER_AGENTS.make;
 const { advancedFiltersHelp, contactFields, creditLimitHelp, storeBooleanFields, storeListFields } = connectorFields;
 const appRoot = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('makecomapp.json', appRoot), 'utf8'));
@@ -160,7 +163,7 @@ save(oauthFiles.communication, {
     info: {
         url: `${partnerOAuth.resource}/me`,
         method: 'GET',
-        headers: { authorization: 'Bearer {{connection.accessToken}}' },
+        headers: { authorization: 'Bearer {{connection.accessToken}}', 'user-agent': userAgent },
         followRedirects: false,
         followAllRedirects: false,
         response: {
