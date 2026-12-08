@@ -4,6 +4,8 @@ import connectorFields from '../../../packages/client/src/connector-fields.ts';
 import shoplistOAuth from '../../../packages/client/src/oauth.ts';
 
 const { partnerOAuth } = shoplistOAuth;
+// Mirrors CONNECTOR_USER_AGENTS.make in packages/client; base.iml.json and the API-key connection send it too.
+const userAgent = 'shoplist-make';
 const { advancedFiltersHelp, contactFields, creditLimitHelp, storeBooleanFields, storeListFields } = connectorFields;
 const appRoot = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('makecomapp.json', appRoot), 'utf8'));
@@ -160,7 +162,7 @@ save(oauthFiles.communication, {
     info: {
         url: `${partnerOAuth.resource}/me`,
         method: 'GET',
-        headers: { authorization: 'Bearer {{connection.accessToken}}' },
+        headers: { authorization: 'Bearer {{connection.accessToken}}', 'user-agent': userAgent },
         followRedirects: false,
         followAllRedirects: false,
         response: {

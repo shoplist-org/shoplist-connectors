@@ -1,7 +1,13 @@
 import nock from 'nock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { partnerOAuth, revealIdempotencyKey, ShoplistApiError, ShoplistClient } from '../src/index.js';
+import {
+    CONNECTOR_USER_AGENTS,
+    partnerOAuth,
+    revealIdempotencyKey,
+    ShoplistApiError,
+    ShoplistClient,
+} from '../src/index.js';
 
 const token = `sl_live_${'x'.repeat(43)}`;
 const requestId = 'req_0123456789abcdef01234567';
@@ -38,6 +44,14 @@ describe('ShoplistClient', () => {
             body: undefined,
             redirect: 'error',
         });
+    });
+
+    it('sends the connector User-Agent when one is given', async () => {
+        const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(success());
+        const client = new ShoplistClient({ token, fetch: fetcher, userAgent: CONNECTOR_USER_AGENTS.zapier });
+
+        await client.getMe();
+        expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({ 'User-Agent': 'shoplist-zapier' });
     });
 
     it('accepts a base URL and encodes the store identifier and include query', async () => {

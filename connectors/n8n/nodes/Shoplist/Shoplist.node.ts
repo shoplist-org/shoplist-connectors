@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+    CONNECTOR_USER_AGENTS,
     ShoplistApiError,
     ShoplistClient,
     appStoresLimit,
@@ -58,6 +59,7 @@ function createClient(context: IExecuteFunctions | ILoadOptionsFunctions) {
             };
         },
         sleep,
+        userAgent: CONNECTOR_USER_AGENTS.n8n,
     });
 }
 

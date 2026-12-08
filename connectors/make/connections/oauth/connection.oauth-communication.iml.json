@@ -96,7 +96,8 @@
         "url": "https://api.shoplist.co/v1/me",
         "method": "GET",
         "headers": {
-            "authorization": "Bearer {{connection.accessToken}}"
+            "authorization": "Bearer {{connection.accessToken}}",
+            "user-agent": "shoplist-make"
         },
         "followRedirects": false,
         "followAllRedirects": false,

@@ -77,6 +77,7 @@ describe('Shoplist n8n node', () => {
             method: 'GET',
             baseURL: 'https://api.shoplist.co',
             url: '/v1/me',
+            headers: { 'User-Agent': 'shoplist-n8n' },
         });
         expect(node.description.credentials).toEqual([{ name: credential.name, required: true }]);
         expect(node.description.usableAsTool).toBe(true);
@@ -109,6 +110,7 @@ describe('Shoplist n8n node', () => {
             }),
         );
         expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Authorization')).toBe(`Bearer ${token}`);
+        expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('User-Agent')).toBe('shoplist-n8n');
         expect(output).toEqual([[{ json: body, pairedItem: { item: 0 } }]]);
     });
 

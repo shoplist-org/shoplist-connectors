@@ -35,6 +35,16 @@ export type ShoplistProblem = components['schemas']['Problem'];
 
 export const SHOPLIST_API_URL = 'https://api.shoplist.co';
 
+/**
+ * The User-Agent each connector sends, so Shoplist can name the connector
+ * behind an API-key call as it does for its OAuth client.
+ */
+export const CONNECTOR_USER_AGENTS = {
+    make: 'shoplist-make',
+    n8n: 'shoplist-n8n',
+    zapier: 'shoplist-zapier',
+} as const;
+
 type FetchResponse = Pick<Response, 'ok' | 'status' | 'json'> & {
     headers: Pick<Headers, 'get'>;
     body?: Response['body'];
@@ -53,6 +63,7 @@ export type ShoplistClientOptions = {
     baseUrl?: string;
     sleep?: (ms: number) => Promise<void>;
     maxRetries?: 0 | 1 | 2;
+    userAgent?: string;
 } & ({ token: string; fetch?: ShoplistFetch } | { token?: string; fetch: ShoplistFetch });
 
 export interface IdempotencyOptions {
@@ -114,8 +125,16 @@ export class ShoplistClient {
     private readonly sleep: ShoplistClientOptions['sleep'];
     private readonly maxRetries: number;
     private readonly token: ShoplistClientOptions['token'];
+    private readonly userAgent: string | undefined;
 
-    constructor({ token, baseUrl = SHOPLIST_API_URL, fetch: fetcher, sleep, maxRetries = 2 }: ShoplistClientOptions) {
+    constructor({
+        token,
+        baseUrl = SHOPLIST_API_URL,
+        fetch: fetcher,
+        sleep,
+        maxRetries = 2,
+        userAgent,
+    }: ShoplistClientOptions) {
         let end = baseUrl.length;
         while (end > 0 && baseUrl[end - 1] === '/') end -= 1;
         this.baseUrl = baseUrl.slice(0, end);
@@ -123,6 +142,7 @@ export class ShoplistClient {
         this.sleep = sleep;
         this.maxRetries = Math.min(2, maxRetries);
         this.token = token;
+        this.userAgent = userAgent;
     }
 
     async getMe(): Promise<ShoplistResponse<MeResponse>> {
@@ -192,6 +212,7 @@ export class ShoplistClient {
             Accept: 'application/json, application/problem+json',
         };
         if (this.token !== undefined) headers.Authorization = `Bearer ${this.token}`;
+        if (this.userAgent !== undefined) headers['User-Agent'] = this.userAgent;
         const body = input === undefined ? undefined : JSON.stringify(input);
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (options?.idempotencyKey !== undefined) headers['Idempotency-Key'] = options.idempotencyKey;

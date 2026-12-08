@@ -38,6 +38,8 @@ export class ShoplistApi implements ICredentialType {
             baseURL: 'https://api.shoplist.co',
             url: '/v1/me',
             method: 'GET',
+            // CONNECTOR_USER_AGENTS.n8n; credentials stay free of runtime imports.
+            headers: { 'User-Agent': 'shoplist-n8n' },
         },
     };
 }

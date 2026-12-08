@@ -20,7 +20,7 @@ const { findStores, findStore, findApp, findContacts, findAppStores } = app.sear
 const { countStores, enrichDomains, revealContacts } = app.creates;
 
 function shoplist(token = authData.access_token) {
-    return nock(apiHost, { reqheaders: { authorization: `Bearer ${token}` } });
+    return nock(apiHost, { reqheaders: { authorization: `Bearer ${token}`, 'user-agent': 'shoplist-zapier' } });
 }
 
 function tokenEndpoint() {
