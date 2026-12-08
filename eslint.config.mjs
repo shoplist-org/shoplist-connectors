@@ -6,15 +6,7 @@ import tsEslint from 'typescript-eslint';
 
 export default [
     {
-        ignores: [
-            '**/dist/',
-            '**/.artifacts/',
-            '**/*.config.mjs',
-            '**/scripts/*.mjs',
-            '**/openapi.generated.ts',
-            'connectors/n8n/credentials/',
-            'connectors/n8n/nodes/',
-        ],
+        ignores: ['**/dist/', '**/.artifacts/', '**/*.config.mjs', '**/scripts/*.mjs', '**/openapi.generated.ts'],
     },
     ...apify,
     prettier,
