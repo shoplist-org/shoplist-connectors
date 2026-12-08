@@ -9,11 +9,9 @@
     "packageManager": "pnpm@12.15.0",
     "scripts": {
         "lint": "eslint . && pnpm format:check",
-        "lint:n8n": "pnpm --filter n8n-nodes-shoplist lint",
-        "scan:n8n": "pnpm --filter n8n-nodes-shoplist scan",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json && pnpm --filter n8n-nodes-shoplist typecheck",
+        "typecheck": "pnpm --filter @shoplist/api-client build && tsc -p tsconfig.json",
         "test": "pnpm check:types && pnpm check:make && vitest run",
         "check:make": "tsx connectors/make/scripts/generate.mjs --check && node connectors/make/scripts/validate-editor.mjs",
         "deploy:make": "tsx connectors/make/scripts/deploy.ts",
@@ -21,7 +19,6 @@
         "check:types": "node packages/client/scripts/openapi.mjs check",
         "generate:types": "node packages/client/scripts/openapi.mjs generate",
         "refresh:openapi": "node packages/client/scripts/openapi.mjs refresh",
-        "build:n8n": "pnpm --filter n8n-nodes-shoplist... build",
         "validate:zapier": "pnpm --filter shoplist-zapier validate",
         "smoke": "tsx packages/client/scripts/smoke.ts"
     },

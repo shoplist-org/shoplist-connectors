@@ -4,12 +4,8 @@ packages:
 
 minimumReleaseAge: 1440
 
-overrides:
-    n8n-workflow: 3.4.1
-
 allowBuilds:
     cpu-features: false
     esbuild: true
-    eslint-plugin-n8n-nodes-base: false
     isolated-vm: false
     ssh2: false
