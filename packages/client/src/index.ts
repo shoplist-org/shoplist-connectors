@@ -42,7 +42,8 @@ export const SHOPLIST_API_URL = 'https://api.shoplist.co';
 export const CONNECTOR_USER_AGENTS = {
     make: 'shoplist-make',
     n8n: 'shoplist-n8n',
-    zapier: 'shoplist-zapier',
+    // Zapier's core logs a z.request twice unless the user agent contains "Zapier".
+    zapier: 'shoplist-zapier (Zapier)',
 } as const;
 
 type FetchResponse = Pick<Response, 'ok' | 'status' | 'json'> & {
@@ -212,7 +213,7 @@ export class ShoplistClient {
             Accept: 'application/json, application/problem+json',
         };
         if (this.token !== undefined) headers.Authorization = `Bearer ${this.token}`;
-        if (this.userAgent !== undefined) headers['User-Agent'] = this.userAgent;
+        if (this.userAgent) headers['User-Agent'] = this.userAgent;
         const body = input === undefined ? undefined : JSON.stringify(input);
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (options?.idempotencyKey !== undefined) headers['Idempotency-Key'] = options.idempotencyKey;

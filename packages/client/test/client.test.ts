@@ -51,7 +51,7 @@ describe('ShoplistClient', () => {
         const client = new ShoplistClient({ token, fetch: fetcher, userAgent: CONNECTOR_USER_AGENTS.zapier });
 
         await client.getMe();
-        expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({ 'User-Agent': 'shoplist-zapier' });
+        expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({ 'User-Agent': 'shoplist-zapier (Zapier)' });
     });
 
     it('accepts a base URL and encodes the store identifier and include query', async () => {
