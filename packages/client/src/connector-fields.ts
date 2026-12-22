@@ -2,18 +2,6 @@ import { createHash } from 'node:crypto';
 
 import type { RevealContactsInput, SearchContactsInput, StoreFilters } from './index.js';
 
-export const actionDescriptions = {
-    findStores: 'Find Shopify stores by country, category, apps, traffic and more.',
-    findStore: 'Find a Shopify store by domain or Shoplist store ID.',
-    findApp: 'Find a Shopify app by Shoplist app ID or App Store handle.',
-    enrichDomains: 'Get Shoplist data for up to 100 store domains at once.',
-    countStores: 'Get the number of Shopify stores that match your filters.',
-    findContacts:
-        'Find people at stores your team has unlocked in Shoplist. Reveal Contacts returns their email and phone.',
-    revealContacts: 'Get available email addresses and phone numbers for up to 10 contact IDs.',
-    findAppStores: 'Find every Shopify store running an app. Filter the results by country, category and more.',
-};
-
 export const storeListFields = {
     countries: { label: 'Countries', help: 'Two-letter country codes, such as US or GB.' },
     categories: { label: 'Categories', help: 'Shoplist category IDs.' },

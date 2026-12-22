@@ -6,11 +6,12 @@ import {
     enrichDomains,
     findApp,
     findAppStores,
-    findContacts,
     findStore,
     findStores,
+    listApps,
     listCategories,
-    revealContacts,
+    listCountries,
+    listTrafficTiers,
 } from './actions.js';
 import { authentication } from './authentication.js';
 import { withExplicitInputCleaning } from './clean-input.js';
@@ -21,7 +22,12 @@ export default defineApp({
     version: packageJson.version,
     platformVersion,
     authentication,
-    triggers: withExplicitInputCleaning({ listCategories }),
-    searches: withExplicitInputCleaning({ findStores, findStore, findApp, findContacts, findAppStores }),
-    creates: withExplicitInputCleaning({ enrichDomains, countStores, revealContacts }),
+    triggers: withExplicitInputCleaning({
+        listCountries,
+        listCategories,
+        listTrafficTiers,
+        listApps,
+    }),
+    searches: withExplicitInputCleaning({ findStores, findStore, findApp, findAppStores }),
+    creates: withExplicitInputCleaning({ enrichDomains, countStores }),
 });

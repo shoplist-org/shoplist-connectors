@@ -16,8 +16,9 @@ const clientCredentials = { client_id: 'fake-client-id', client_secret: 'fake-cl
 const store = { id: 'store_example', domain: 'shop.example', name: 'Example Shop' };
 const appRecord = { id: 'app_example', handle: 'example-app', name: 'Example App' };
 const requestId = 'req_example';
-const { findStores, findStore, findApp, findContacts, findAppStores } = app.searches;
-const { countStores, enrichDomains, revealContacts } = app.creates;
+const include = ['location', 'traffic', 'apps'];
+const { findStores, findStore, findApp, findAppStores } = app.searches;
+const { countStores, enrichDomains } = app.creates;
 
 function shoplist(token = authData.access_token) {
     return nock(apiHost, {
@@ -56,7 +57,7 @@ describe('Shoplist Zapier OAuth', () => {
     it('renders the partner authorization URL and opts into Zapier-managed PKCE', async () => {
         const oauth = authentication.oauth2Config;
         expect(oauth.enablePkce).toBe(true);
-        expect(oauth.scope).toBe('offline_access stores:read apps:read contacts:search contacts:reveal');
+        expect(oauth.scope).toBe('offline_access stores:read apps:read');
         const url = new URL(
             String(
                 await testApp(oauth.authorizeUrl, { inputData: { redirect_uri: redirectUri, state: 'fake-state' } }),
@@ -105,11 +106,27 @@ describe('Shoplist Zapier OAuth', () => {
         await expect(testApp(authentication.connectionLabel, { inputData })).resolves.toBe('Team Example');
     });
 
+    it('labels a connection to an unnamed team with its short workspace ID, never the app name', async () => {
+        shoplist()
+            .get('/v1/me')
+            .reply(200, {
+                data: {
+                    object: 'principal',
+                    kind: 'oauth',
+                    team: { id: '3f2a9c1e-0000-4000-8000-000000000000', name: null },
+                },
+            });
+
+        const inputData = await testApp(authentication.test, { authData });
+        await expect(testApp(authentication.connectionLabel, { inputData })).resolves.toBe('Workspace 3f2a9c1e');
+    });
+
     it('signals an automatic refresh on 401 and can replay with the refreshed access token', async () => {
         const oauth = authentication.oauth2Config;
         expect(oauth.autoRefresh).toBe(true);
         shoplist()
             .get('/v1/stores/shop.example')
+            .query({ include: include.join(',') })
             .reply(401, problem('unauthenticated', 'Token expired.'), problemHeaders);
         const inputData = { store: 'shop.example' };
         await expect(testApp(findStore.operation.perform, { authData, inputData })).rejects.toMatchObject({
@@ -127,7 +144,10 @@ describe('Shoplist Zapier OAuth', () => {
             .reply(200, refreshed);
         await expect(testApp(oauth.refreshAccessToken, { authData })).resolves.toEqual(refreshed);
 
-        shoplist(refreshed.access_token).get('/v1/stores/shop.example').reply(200, { data: store });
+        shoplist(refreshed.access_token)
+            .get('/v1/stores/shop.example')
+            .query({ include: include.join(',') })
+            .reply(200, { data: store });
         await expect(testApp(findStore.operation.perform, { authData: refreshed, inputData })).resolves.toEqual([
             store,
         ]);
@@ -140,9 +160,9 @@ describe('Shoplist Zapier actions', () => {
         const filters = { countries: ['US'], require_email: false, include_closed: true };
         shoplist()
             .matchHeader('idempotency-key', /.+/)
-            .post('/v1/stores/search', { filters, limit: 2, sort: 'newest', cursor: 'start' })
+            .post('/v1/stores/search', { filters, include, limit: 2, sort: 'newest', cursor: 'start' })
             .reply(200, { data: [store], has_more: true, next_cursor: 'next' })
-            .post('/v1/stores/search', { filters, limit: 1, sort: 'newest', cursor: 'next' })
+            .post('/v1/stores/search', { filters, include, limit: 1, sort: 'newest', cursor: 'next' })
             .reply(200, { data: [secondStore], has_more: true, next_cursor: 'unused' });
 
         const inputData = {
@@ -161,7 +181,7 @@ describe('Shoplist Zapier actions', () => {
 
     it('returns no matches so Zapier can continue without creating a record', async () => {
         shoplist()
-            .post('/v1/stores/search', { filters: {}, limit: 25, sort: 'top' })
+            .post('/v1/stores/search', { filters: {}, include, limit: 25, sort: 'top' })
             .reply(200, { data: [], has_more: false, next_cursor: null });
 
         await expect(testApp(findStores.operation.perform, { authData })).resolves.toEqual([]);
@@ -169,7 +189,7 @@ describe('Shoplist Zapier actions', () => {
 
     it('drops the empty inputs Zapier no longer cleans, so blank optional fields keep their defaults', async () => {
         shoplist()
-            .post('/v1/stores/search', { filters: {}, limit: 25, sort: 'top' })
+            .post('/v1/stores/search', { filters: {}, include, limit: 25, sort: 'top' })
             .reply(200, { data: [], has_more: false, next_cursor: null });
 
         expect(findStores.operation).toHaveProperty('cleanInputData', false);
@@ -184,13 +204,13 @@ describe('Shoplist Zapier actions', () => {
 
     it('rejects an out-of-range result limit before sending a request', async () => {
         await expect(testApp(findStores.operation.perform, { authData, inputData: { limit: 101 } })).rejects.toThrow(
-            'Return First N must be an integer from 1 to 100.',
+            'Maximum Results must be an integer from 1 to 100.',
         );
     });
 
     it('fails cleanly when the search cursor repeats', async () => {
         shoplist()
-            .post('/v1/stores/search', { filters: {}, limit: 25, sort: 'top', cursor: 'repeat' })
+            .post('/v1/stores/search', { filters: {}, include, limit: 25, sort: 'top', cursor: 'repeat' })
             .reply(200, { data: [store], has_more: true, next_cursor: 'repeat' });
 
         await expect(
@@ -199,7 +219,10 @@ describe('Shoplist Zapier actions', () => {
     });
 
     it.each(['shop.example', 'store_example'])('finds one store by %s', async (identifier) => {
-        shoplist().get(`/v1/stores/${identifier}`).reply(200, { data: store });
+        shoplist()
+            .get(`/v1/stores/${identifier}`)
+            .query({ include: include.join(',') })
+            .reply(200, { data: store });
         await expect(
             testApp(findStore.operation.perform, { authData, inputData: { store: identifier } }),
         ).resolves.toEqual([store]);
@@ -215,6 +238,7 @@ describe('Shoplist Zapier actions', () => {
     it('returns empty search results only for a Shoplist not-found problem', async () => {
         shoplist()
             .get('/v1/stores/missing.example')
+            .query({ include: include.join(',') })
             .reply(404, problem('not_found', 'Store not found.'), problemHeaders);
         shoplist().get('/v1/apps/missing-app').reply(404, problem('not_found', 'App not found.'), problemHeaders);
 
@@ -234,11 +258,28 @@ describe('Shoplist Zapier actions', () => {
         ];
         shoplist()
             .matchHeader('idempotency-key', /.+/)
-            .post('/v1/stores/enrich', { domains: data.map((item) => item.input) })
+            .post('/v1/stores/enrich', { domains: data.map((item) => item.input), include })
             .reply(200, { data });
 
         const inputData = { domains: 'https://shop.example/, miss.example\nshop.example' };
         await expect(testApp(enrichDomains.operation.perform, { authData, inputData })).resolves.toEqual({ data });
+    });
+
+    it('enriches one domain per list entry and still splits an entry that holds several', async () => {
+        shoplist()
+            .post('/v1/stores/enrich', { domains: ['one.example', 'two.example', 'three.example'], include })
+            .reply(200, { data: [] });
+
+        const inputData = { domains: ['one.example', 'two.example, three.example'] };
+        await expect(testApp(enrichDomains.operation.perform, { authData, inputData })).resolves.toEqual({ data: [] });
+    });
+
+    it('gives the platform keys of an enriched store neutral labels', () => {
+        expect(enrichDomains.operation.outputFields).toEqual([
+            { key: 'data[]store__id', label: 'Store ID' },
+            { key: 'data[]store__shopify_shop_id', label: 'Platform Shop ID' },
+            { key: 'data[]store__myshopify_domain', label: 'Platform Domain' },
+        ]);
     });
 
     it('counts stores using the same filters as Find Stores', async () => {
@@ -249,56 +290,6 @@ describe('Shoplist Zapier actions', () => {
 
         const inputData = { filters: '{"countries":["US"]}', countries: ['GB'] };
         await expect(testApp(countStores.operation.perform, { authData, inputData })).resolves.toEqual(body);
-    });
-
-    it('finds masked contacts across short pages with the same search fields', async () => {
-        const filters = { query: 'Operations', title: 'Manager', seniority: 'Lead', store_domain: 'shop.example' };
-        const first = { id: 'contact_one', masked_name: 'J*** D**', revealed: false };
-        const second = { id: 'contact_two', masked_name: 'B** A**', revealed: false };
-        shoplist()
-            .post('/v1/contacts/search', { filters, limit: 2, cursor: 'start' })
-            .reply(200, { data: [first], has_more: true, next_cursor: 'next' })
-            .post('/v1/contacts/search', { filters, limit: 1, cursor: 'next' })
-            .reply(200, { data: [second], has_more: false, next_cursor: null });
-        await expect(
-            testApp(findContacts.operation.perform, { authData, inputData: { ...filters, limit: 2, cursor: 'start' } }),
-        ).resolves.toEqual([first, second]);
-    });
-
-    it('returns an empty array for an empty contact page with the default limit', async () => {
-        shoplist()
-            .post('/v1/contacts/search', { filters: {}, limit: 20 })
-            .reply(200, { data: [], has_more: false, next_cursor: null });
-        await expect(testApp(findContacts.operation.perform, { authData })).resolves.toEqual([]);
-    });
-
-    it('reveals in request order and sends the same key for the same IDs and limit in any order', async () => {
-        const input = { contact_ids: ['contact_b', 'contact_a'], max_credits: 0 };
-        const reversed = { ...input, contact_ids: ['contact_a', 'contact_b'] };
-        const outcomes = [
-            { contact_id: 'contact_b', outcome: 'not_found', contact: null },
-            { contact_id: 'contact_a', outcome: 'store_locked', contact: null },
-        ];
-        let sentKey: string | undefined;
-        shoplist()
-            .matchHeader('idempotency-key', (value) => {
-                sentKey = String(value);
-                return /^[a-f0-9]{64}$/.test(sentKey);
-            })
-            .post('/v1/contacts/reveal', input)
-            .reply(200, { data: outcomes });
-        await expect(
-            testApp(revealContacts.operation.perform, { authData, inputData: { contact_ids: input.contact_ids } }),
-        ).resolves.toEqual({ data: outcomes });
-        expect(sentKey).toMatch(/^[a-f0-9]{64}$/);
-
-        shoplist()
-            .matchHeader('idempotency-key', sentKey!)
-            .post('/v1/contacts/reveal', reversed)
-            .reply(200, { data: [...outcomes].reverse() });
-        await expect(testApp(revealContacts.operation.perform, { authData, inputData: reversed })).resolves.toEqual({
-            data: [...outcomes].reverse(),
-        });
     });
 
     it('finds stores using an app handle with form fields over the advanced JSON', async () => {
@@ -322,18 +313,94 @@ describe('Shoplist Zapier actions', () => {
         };
         shoplist()
             .matchHeader('idempotency-key', /.+/)
-            .post('/v1/apps/example-app/stores', { filters, sort: 'top', limit: 25, cursor: 'first' })
+            .post('/v1/apps/example-app/stores', { filters, include, sort: 'top', limit: 25, cursor: 'first' })
             .reply(200, { data: [store], has_more: false, next_cursor: null });
         await expect(testApp(findAppStores.operation.perform, { authData, inputData })).resolves.toEqual([store]);
     });
 
-    it('loads the hidden category dropdown from the API taxonomy', async () => {
+    it.each([
+        ['listCountries', 'countries'],
+        ['listCategories', 'categories'],
+        ['listTrafficTiers', 'traffic_tiers'],
+    ] as const)('loads the hidden %s dropdown from the API taxonomy', async (key, field) => {
         shoplist()
             .get('/v1/taxonomy')
-            .reply(200, { data: { categories: [{ value: 'category-id', label: 'Books' }] } });
-        expect(app.triggers.listCategories.display.hidden).toBe(true);
-        await expect(testApp(app.triggers.listCategories.operation.perform, { authData })).resolves.toEqual([
-            { id: 'category-id', name: 'Books' },
+            .reply(200, { data: { [field]: [{ value: 'value', label: 'Label' }] } });
+        const trigger = app.triggers[key];
+        expect(trigger.display.hidden).toBe(true);
+        await expect(testApp(trigger.operation.perform, { authData })).resolves.toEqual([
+            { id: 'value', name: 'Label' },
+        ]);
+    });
+
+    it.each([
+        {
+            trigger: app.triggers.listApps,
+            path: '/v1/apps/search',
+            body: { limit: 100 },
+            item: { id: 'app_example', name: 'Example App' },
+            option: { id: 'app_example', name: 'Example App' },
+        },
+    ])(
+        'pages the dropdown served by $path and stops after the last page',
+        async ({ trigger, path, body, item, option }) => {
+            let stored: string | undefined;
+            const perform = async (page: number) =>
+                trigger.operation.perform(
+                    {
+                        request: async ({ url, body: sent }: { url: string; body: string }) => {
+                            const cursor = page ? { cursor: 'next' } : {};
+                            expect(url).toBe(`${apiHost}${path}`);
+                            expect(JSON.parse(sent)).toEqual({ ...body, ...cursor });
+                            return {
+                                status: 200,
+                                headers: new Headers(),
+                                content: JSON.stringify({
+                                    data: [item],
+                                    has_more: !page,
+                                    next_cursor: page ? null : 'next',
+                                }),
+                            };
+                        },
+                        cursor: {
+                            get: async () => stored,
+                            set: async (value: string) => {
+                                stored = value;
+                            },
+                        },
+                    } as never,
+                    { authData, inputData: {}, meta: { page } } as never,
+                );
+
+            await expect(perform(0)).resolves.toEqual([option]);
+            await expect(perform(1)).resolves.toEqual([option]);
+            await expect(perform(2)).resolves.toEqual([]);
+        },
+    );
+
+    it('names no other service, uses plural verbs and keeps every published key', () => {
+        const { version: _version, ...definition } = app;
+        const visible = JSON.stringify(definition, (key, value) =>
+            // Keys and OAuth settings never show in the editor.
+            ['key', 'dynamic', 'search', 'authentication'].includes(key) ? undefined : value,
+        );
+        expect(visible).not.toMatch(/shopify|app store|email|phone|contact/i);
+        for (const { display } of [...Object.values(app.searches), ...Object.values(app.creates)]) {
+            expect(display.description).toMatch(/^(Finds|Gets) .+\.$/);
+            expect(display.description).not.toContain('Shoplist');
+        }
+        // Renaming one of these would break saved Zaps.
+        expect(findAppStores.operation.inputFields.map(({ key }) => key)).toEqual([
+            'app',
+            'countries',
+            'categories',
+            'apps_any',
+            'traffic_tiers',
+            'shopify_plus_only',
+            'filters',
+            'limit',
+            'sort',
+            'cursor',
         ]);
     });
 

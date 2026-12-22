@@ -16,6 +16,7 @@ type JsonRequest<T extends { requestBody: { content: { 'application/json': unkno
 export type SearchStoresInput = JsonRequest<operations['searchStores']>;
 export type CountStoresInput = JsonRequest<operations['countStores']>;
 export type EnrichStoresInput = JsonRequest<operations['enrichStores']>;
+export type SearchAppsInput = JsonRequest<operations['searchApps']>;
 export type SearchContactsInput = JsonRequest<operations['searchContacts']>;
 export type RevealContactsInput = JsonRequest<operations['revealContacts']>;
 export type ListAppStoresInput = JsonRequest<operations['listAppStores']>;
@@ -26,6 +27,7 @@ export type CountStoresResponse = JsonResponse<operations['countStores']>;
 export type EnrichStoresResponse = JsonResponse<operations['enrichStores']>;
 export type GetStoreResponse = JsonResponse<operations['getStore']>;
 export type GetAppResponse = JsonResponse<operations['getApp']>;
+export type SearchAppsResponse = JsonResponse<operations['searchApps']>;
 export type SearchContactsResponse = JsonResponse<operations['searchContacts']>;
 export type RevealContactsResponse = JsonResponse<operations['revealContacts']>;
 export type ListAppStoresResponse = JsonResponse<operations['listAppStores']>;
@@ -178,6 +180,10 @@ export class ShoplistClient {
 
     async getApp(app: operations['getApp']['parameters']['path']['app']): Promise<ShoplistResponse<GetAppResponse>> {
         return this.request('GET', `/v1/apps/${pathSegment(app)}`);
+    }
+
+    async searchApps(input: SearchAppsInput): Promise<ShoplistResponse<SearchAppsResponse>> {
+        return this.request('POST', '/v1/apps/search', input);
     }
 
     async searchContacts(input: SearchContactsInput): Promise<ShoplistResponse<SearchContactsResponse>> {

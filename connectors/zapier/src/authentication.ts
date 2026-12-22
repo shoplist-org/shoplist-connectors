@@ -5,7 +5,7 @@ import type { Authentication, Bundle, ZObject } from 'zapier-platform-core';
 
 import { withShoplist } from './client.js';
 
-const scope = partnerOAuth.scopes.join(' ');
+const scope = partnerOAuth.scopes.filter((name) => !name.startsWith('contacts:')).join(' ');
 
 const tokenRequest = {
     method: 'POST',
@@ -59,8 +59,10 @@ export const authentication = {
     test: async (z: ZObject, bundle: Bundle) =>
         withShoplist(z, bundle, async (client) => {
             const { body } = await client.getMe();
-            return { team_name: body.data.team?.name || body.data.team?.id || 'Shoplist' };
+            const { team } = body.data;
+            // Zapier shows the app name beside the label, so an unnamed team shows its short ID instead.
+            return { team_name: team?.name || (team ? `Workspace ${team.id.slice(0, 8)}` : 'Unknown workspace') };
         }),
     connectionLabel: async (_z: ZObject, bundle: Bundle<{ team_name?: string }>) =>
-        bundle.inputData.team_name || 'Shoplist',
+        bundle.inputData.team_name || 'Unknown workspace',
 } satisfies Authentication;

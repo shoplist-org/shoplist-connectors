@@ -1,26 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import type {
-    RevealContactsInput,
-    SearchContactsInput,
-    SearchStoresInput,
-    ShoplistResponse,
-    StoreFilterFields,
-} from '@shoplist/api-client';
+import type { SearchStoresInput, ShoplistClient, ShoplistResponse, StoreFilterFields } from '@shoplist/api-client';
 // The Zapier build bundles the private client into the entry point.
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import {
-    actionDescriptions,
-    advancedFiltersHelp,
     appStoresLimit,
     collectSearchPages,
-    contactFields,
-    contactFilters,
-    contactSearchLimit,
-    creditLimitHelp,
     InvalidSearchCursor,
     mergeStoreFilters,
-    revealIdempotencyKey,
     ShoplistApiError,
     storeBooleanFields,
     storeListFields,
@@ -29,34 +16,84 @@ import type { Bundle, Create, Search, Trigger, ZObject } from 'zapier-platform-c
 
 import { withShoplist } from './client.js';
 
+// The integration covers stores and apps, so it leaves out the company group.
+const include = ['location' as const, 'traffic' as const, 'apps' as const];
+
 const maxResults = 100;
 const defaultLimit = 25;
 
+// Each multi-value filter loads its options from Shoplist, so nobody has to look up an ID.
+const listFieldOptions = {
+    countries: { dynamic: 'listCountries.id.name' },
+    categories: { dynamic: 'listCategories.id.name' },
+    apps_any: {
+        dynamic: 'listApps.id.name',
+        helpText: 'A store must run at least one of these apps. To use an ID from an earlier step, choose Custom.',
+    },
+    traffic_tiers: { dynamic: 'listTrafficTiers.id.name' },
+} satisfies Record<keyof typeof storeListFields, { dynamic: string; helpText?: string }>;
+
+// Zapier's review bars third-party marks, so these labels replace the shared ones that carry them.
+const booleanFieldOverrides: Partial<Record<keyof typeof storeBooleanFields, { label: string; helpText: string }>> = {
+    shopify_plus_only: {
+        label: 'Plus Plan Only',
+        helpText: "Only match stores on their platform's enterprise plan.",
+    },
+};
+
+// The integration doesn't offer contact data, so the form leaves these filters out. Saved values still apply.
+const hiddenFilters = new Set(['require_email', 'require_phone']);
+
 const storeFilterFields = [
-    ...Object.entries(storeListFields).map(([key, { label, help }]) => ({
+    ...Object.entries(storeListFields).map(([key, { label }]) => ({
         key,
         label,
-        helpText: help,
         type: 'string' as const,
         list: true,
-        ...(key === 'categories' ? { dynamic: 'listCategories.id.name' } : {}),
+        ...listFieldOptions[key as keyof typeof storeListFields],
     })),
-    ...Object.entries(storeBooleanFields).map(([key, label]) => ({ key, label, type: 'boolean' as const })),
-    { key: 'filters', label: 'Advanced Filters (JSON)', type: 'text' as const, helpText: advancedFiltersHelp },
+    ...Object.entries(storeBooleanFields)
+        .filter(([key]) => !hiddenFilters.has(key))
+        .map(([key, label]) => ({
+            key,
+            label,
+            type: 'boolean' as const,
+            ...booleanFieldOverrides[key as keyof typeof storeBooleanFields],
+        })),
+    {
+        key: 'filters',
+        label: 'Advanced Filters (JSON)',
+        type: 'text' as const,
+        helpText: 'Enter more filters as a JSON object. Form fields take priority over this JSON.',
+    },
 ];
 
-const storeSample = { id: 'store_example', object: 'store', domain: 'shop.example', name: 'Example Shop' };
-const contactSample = {
-    id: 'contact_example',
-    object: 'contact',
-    store_id: storeSample.id,
-    masked_name: 'J*** D**',
-    title: 'Operations Manager',
-    seniority: 'manager',
-    has_email: true,
-    has_phone: false,
-    has_linkedin: false,
-    revealed: false,
+const storeSample = {
+    id: '5f0c6a8e-3b7d-5c41-9a2e-6d1b8f4c2a90',
+    object: 'store',
+    domain: 'harborcoffee.example',
+    name: 'Harbor Coffee',
+};
+// Labels for output keys that are unclear on their own or would show a third-party mark in the Zap editor.
+const storeOutputFields = [
+    { key: 'id', label: 'Store ID' },
+    { key: 'shopify_shop_id', label: 'Platform Shop ID' },
+    { key: 'myshopify_domain', label: 'Platform Domain' },
+];
+const appOutputFields = [
+    { key: 'id', label: 'App ID' },
+    { key: 'app_store_url', label: 'Listing URL' },
+    { key: 'built_for_shopify', label: 'Has Platform Quality Badge', type: 'boolean' as const },
+];
+
+// The dropdown lists apps by name. The search lets an earlier step supply the app.
+const appField = {
+    key: 'app',
+    label: 'App',
+    type: 'string' as const,
+    required: true,
+    dynamic: 'listApps.id.name',
+    helpText: "Choose an app, or choose Custom to enter the handle from the app's listing URL.",
 };
 
 type SearchInput = StoreFilterFields & {
@@ -78,7 +115,7 @@ function storeFilters(z: ZObject, input: SearchInput) {
 function limitField({ default: defaultValue, max }: { default: number; max: number }) {
     return {
         key: 'limit',
-        label: 'Return First N',
+        label: 'Maximum Results',
         type: 'integer' as const,
         default: String(defaultValue),
         helpText: `Enter a number from 1 to ${max}. Choose Return all results as line items to use every match.`,
@@ -88,7 +125,7 @@ function limitField({ default: defaultValue, max }: { default: number; max: numb
 const cursorField = {
     key: 'cursor',
     label: 'Cursor',
-    helpText: 'Optional Shoplist search cursor from a previous request with the same inputs.',
+    helpText: 'Continue from a previous request that used the same inputs.',
 };
 
 const sortField = {
@@ -101,7 +138,7 @@ const sortField = {
 function searchLimit(z: ZObject, value: number | string | undefined, maximum: number, fallback: number) {
     const limit = Number(value ?? fallback);
     if (!Number.isInteger(limit) || limit < 1 || limit > maximum) {
-        throw new z.errors.Error(`Return First N must be an integer from 1 to ${maximum}.`, 'invalid_limit');
+        throw new z.errors.Error(`Maximum Results must be an integer from 1 to ${maximum}.`, 'invalid_limit');
     }
     return limit;
 }
@@ -135,7 +172,7 @@ async function findOne<T>(lookup: Promise<ShoplistResponse<{ data: T }>>): Promi
 export const findStores = {
     key: 'findStores',
     noun: 'Store',
-    display: { label: 'Find Stores', description: actionDescriptions.findStores },
+    display: { label: 'Find Stores', description: 'Finds stores by country, category, app, traffic, and more.' },
     operation: {
         inputFields: [
             ...storeFilterFields,
@@ -144,6 +181,7 @@ export const findStores = {
             cursorField,
         ],
         sample: storeSample,
+        outputFields: storeOutputFields,
         perform: async (z: ZObject, bundle: Bundle<SearchInput>) =>
             withShoplist(z, bundle, async (client) => {
                 const input = bundle.inputData;
@@ -156,7 +194,7 @@ export const findStores = {
                         async (cursor, size) =>
                             (
                                 await client.searchStores(
-                                    { filters, sort, cursor, limit: size },
+                                    { filters, include, sort, cursor, limit: size },
                                     { idempotencyKey: randomUUID() },
                                 )
                             ).body,
@@ -171,13 +209,25 @@ export const findStores = {
 export const findStore = {
     key: 'findStore',
     noun: 'Store',
-    display: { label: 'Find Store', description: actionDescriptions.findStore },
+    display: { label: 'Find Store', description: 'Finds a store by domain.' },
     operation: {
-        inputFields: [{ key: 'store', label: 'Store Domain or ID', required: true }],
+        inputFields: [
+            {
+                key: 'store',
+                label: 'Store Domain',
+                required: true,
+                helpText: "Enter the store's domain, such as `shop.example`.",
+            },
+        ],
         sample: storeSample,
+        outputFields: storeOutputFields,
         perform: async (z: ZObject, bundle: Bundle<{ store?: string }>) =>
             withShoplist(z, bundle, async (client) =>
-                findOne(client.getStore(identifier(z, bundle.inputData.store, 'store domain or ID'))),
+                findOne(
+                    client.getStore(identifier(z, bundle.inputData.store, 'store domain'), {
+                        include: include.join(','),
+                    }),
+                ),
             ),
     },
 } satisfies Search;
@@ -185,36 +235,50 @@ export const findStore = {
 export const enrichDomains = {
     key: 'enrichDomains',
     noun: 'Domain',
-    display: { label: 'Enrich Domains', description: actionDescriptions.enrichDomains },
+    display: { label: 'Enrich Domains', description: 'Gets store data for up to 100 domains at once.' },
     operation: {
         inputFields: [
             {
                 key: 'domains',
                 label: 'Domains',
-                type: 'text',
+                type: 'string',
+                list: true,
                 required: true,
-                helpText: 'Enter up to 100 storefront domains or URLs, separated by commas or newlines.',
+                helpText: 'Add up to 100 storefront domains or URLs, one per entry.',
             },
         ],
-        sample: { data: [{ input: 'shop.example', normalized: 'shop.example', outcome: 'found', store: storeSample }] },
-        perform: async (z: ZObject, bundle: Bundle<{ domains?: string }>) =>
+        sample: {
+            data: [
+                {
+                    input: 'https://harborcoffee.example/',
+                    normalized: 'harborcoffee.example',
+                    outcome: 'found',
+                    store: storeSample,
+                },
+            ],
+        },
+        // Each result nests its store, so the label overrides need the line-item path.
+        outputFields: storeOutputFields.map((field) => ({ ...field, key: `data[]store__${field.key}` })),
+        perform: async (z: ZObject, bundle: Bundle<{ domains?: string | string[] }>) =>
             withShoplist(z, bundle, async (client) => {
-                const domains = (bundle.inputData.domains ?? '')
-                    .split(/[,\n]/)
+                // Zaps built before 1.2.0 hold every domain in one string, so entries still split.
+                const domains = [bundle.inputData.domains ?? []]
+                    .flat()
+                    .flatMap((entry) => entry.split(/[,\n]/))
                     .map((domain) => domain.trim())
                     .filter(Boolean);
                 if (domains.length < 1 || domains.length > 100) {
                     throw new z.errors.Error('Enter 1 to 100 storefront domains or URLs.', 'invalid_domains');
                 }
-                return (await client.enrichStores({ domains }, { idempotencyKey: randomUUID() })).body;
+                return (await client.enrichStores({ domains, include }, { idempotencyKey: randomUUID() })).body;
             }),
     },
 } satisfies Create;
 
 export const countStores = {
     key: 'countStores',
-    noun: 'Store Count',
-    display: { label: 'Count Stores', description: actionDescriptions.countStores },
+    noun: 'Store',
+    display: { label: 'Count Stores', description: 'Gets the number of stores that match your filters.' },
     operation: {
         inputFields: storeFilterFields,
         sample: { data: { count: 7, counted_at: '2026-01-01T00:00:00Z' } },
@@ -230,127 +294,41 @@ export const countStores = {
 export const findApp = {
     key: 'findApp',
     noun: 'App',
-    display: { label: 'Find App', description: actionDescriptions.findApp },
+    display: { label: 'Find App', description: 'Finds an app by name or listing handle.' },
     operation: {
-        inputFields: [{ key: 'app', label: 'App ID or Handle', required: true }],
-        sample: { id: 'app_example', object: 'app', handle: 'example-app', name: 'Example App' },
+        inputFields: [appField],
+        sample: {
+            id: 'c7d45447-7446-4eb8-9af6-b62c0bfdc3ed',
+            object: 'app',
+            handle: 'loyalty-points',
+            name: 'Loyalty Points',
+        },
+        outputFields: appOutputFields,
         perform: async (z: ZObject, bundle: Bundle<{ app?: string }>) =>
             withShoplist(z, bundle, async (client) =>
-                findOne(client.getApp(identifier(z, bundle.inputData.app, 'app ID or handle'))),
+                findOne(client.getApp(identifier(z, bundle.inputData.app, 'app'))),
             ),
     },
 } satisfies Search;
 
-export const findContacts = {
-    key: 'findContacts',
-    noun: 'Contact',
-    display: { label: 'Find Contacts', description: actionDescriptions.findContacts },
-    operation: {
-        inputFields: [
-            ...Object.entries(contactFields).map(([key, label]) => ({ key, label, type: 'string' as const })),
-            limitField(contactSearchLimit),
-            cursorField,
-        ],
-        sample: contactSample,
-        perform: async (
-            z: ZObject,
-            bundle: Bundle<NonNullable<SearchContactsInput['filters']> & Pick<SearchInput, 'limit' | 'cursor'>>,
-        ) =>
-            withShoplist(z, bundle, async (client) => {
-                const input = bundle.inputData;
-                const limit = searchLimit(z, input.limit, contactSearchLimit.max, contactSearchLimit.default);
-                const filters = contactFilters(input);
-                return searchResults(
-                    z,
-                    collectSearchPages(
-                        async (cursor, size) => (await client.searchContacts({ filters, cursor, limit: size })).body,
-                        input.cursor?.trim() || undefined,
-                        limit,
-                    ),
-                );
-            }),
-    },
-} satisfies Search;
-
-export const revealContacts = {
-    key: 'revealContacts',
-    noun: 'Contact',
-    display: { label: 'Reveal Contacts', description: actionDescriptions.revealContacts },
-    operation: {
-        inputFields: [
-            {
-                key: 'contact_ids',
-                label: 'Contact IDs',
-                type: 'string',
-                list: true,
-                required: true,
-                helpText: 'Enter 1 to 10 distinct contact IDs.',
-            },
-            {
-                key: 'max_credits',
-                label: 'Credit Limit',
-                type: 'integer',
-                default: '0',
-                required: true,
-                helpText: creditLimitHelp,
-            },
-        ],
-        sample: {
-            data: [
-                {
-                    contact_id: contactSample.id,
-                    outcome: 'revealed',
-                    contact: {
-                        ...contactSample,
-                        full_name: 'Jane Doe',
-                        email: 'jane@shop.example',
-                        phone: null,
-                        linkedin_url: null,
-                        revealed: true,
-                    },
-                },
-            ],
-        },
-        perform: async (z: ZObject, bundle: Bundle<{ contact_ids?: string[]; max_credits?: number | string }>) =>
-            withShoplist(z, bundle, async (client) => {
-                const input: RevealContactsInput = {
-                    contact_ids: bundle.inputData.contact_ids ?? [],
-                    max_credits: Number(bundle.inputData.max_credits ?? 0),
-                };
-                let key: string;
-                try {
-                    key = revealIdempotencyKey(input);
-                } catch (error) {
-                    if (error instanceof TypeError) throw new z.errors.Error(error.message, 'invalid_reveal');
-                    throw error;
-                }
-                return (await client.revealContacts(input, { idempotencyKey: key })).body;
-            }),
-    },
-} satisfies Create;
-
 export const findAppStores = {
     key: 'findAppStores',
     noun: 'Store',
-    display: { label: 'Find Stores Using App', description: actionDescriptions.findAppStores },
+    display: { label: 'Find Stores Using App', description: 'Finds stores that run a selected app.' },
     operation: {
         inputFields: [
-            {
-                key: 'app',
-                label: 'App',
-                required: true,
-                helpText: 'Enter a Shoplist app ID or Shopify App Store handle.',
-            },
+            { ...appField, search: 'findApp.id' },
             ...storeFilterFields,
             limitField(appStoresLimit),
             sortField,
             cursorField,
         ],
         sample: storeSample,
+        outputFields: storeOutputFields,
         perform: async (z: ZObject, bundle: Bundle<SearchInput & { app?: string }>) =>
             withShoplist(z, bundle, async (client) => {
                 const input = bundle.inputData;
-                const app = identifier(z, input.app, 'app ID or handle');
+                const app = identifier(z, input.app, 'app');
                 const filters = storeFilters(z, input);
                 const limit = searchLimit(z, input.limit, appStoresLimit.max, appStoresLimit.default);
                 const sort = input.sort ?? 'top';
@@ -361,7 +339,7 @@ export const findAppStores = {
                             (
                                 await client.listAppStores(
                                     app,
-                                    { filters, sort, cursor, limit: size },
+                                    { filters, include, sort, cursor, limit: size },
                                     { idempotencyKey: randomUUID() },
                                 )
                             ).body,
@@ -373,15 +351,86 @@ export const findAppStores = {
     },
 } satisfies Search;
 
-export const listCategories = {
-    key: 'listCategories',
-    noun: 'Category',
-    display: { label: 'List Categories', description: 'Get category options for store filters.', hidden: true },
-    operation: {
-        perform: async (z: ZObject, bundle: Bundle) =>
-            withShoplist(z, bundle, async (client) => {
-                const { body } = await client.getTaxonomy();
-                return body.data.categories.map(({ value, label }) => ({ id: value, name: label }));
-            }),
-    },
+function dropdownTrigger<K extends string>(
+    key: K,
+    noun: string,
+    label: string,
+    sample: { id: string; name: string },
+    perform: DropdownPerform,
+) {
+    return {
+        key,
+        noun,
+        display: {
+            label,
+            description: `Triggers when ${noun.toLowerCase()} options load in a dropdown.`,
+            hidden: true,
+        },
+        operation: { perform, sample },
+    } satisfies Trigger;
+}
+
+type DropdownPerform = (z: ZObject, bundle: Bundle) => Promise<{ id: string; name: string }[]>;
+
+function taxonomyOptions(field: 'countries' | 'categories' | 'traffic_tiers'): DropdownPerform {
+    return async (z, bundle) =>
+        withShoplist(z, bundle, async (client) => {
+            const { body } = await client.getTaxonomy();
+            return body.data[field].map(({ value, label }) => ({ id: value, name: label }));
+        });
+}
+
+type OptionsPage<T> = { data: T[]; next_cursor: string | null };
+
+/** Serves one API page per dropdown page. Zapier keeps the cursor between pages. */
+function pagedOptions<T>(
+    fetchPage: (client: ShoplistClient, cursor: string | undefined) => Promise<OptionsPage<T>>,
+    toOption: (item: T) => { id: string; name: string },
+): DropdownPerform {
+    return async (z, bundle) =>
+        withShoplist(z, bundle, async (client) => {
+            const cursor = bundle.meta?.page ? await z.cursor.get() : undefined;
+            // A later page without a cursor means the previous page was the last one.
+            if (bundle.meta?.page && !cursor) return [];
+            const page = await fetchPage(client, cursor || undefined);
+            await z.cursor.set(page.next_cursor ?? '');
+            return page.data.map(toOption);
+        });
+}
+
+export const listCountries = dropdownTrigger(
+    'listCountries',
+    'Country',
+    'List Countries',
+    { id: 'US', name: 'United States' },
+    taxonomyOptions('countries'),
+);
+export const listCategories = dropdownTrigger(
+    'listCategories',
+    'Category',
+    'List Categories',
+    { id: '32e4d994-807a-4d54-912b-4762d452bd12', name: 'Apparel & Accessories' },
+    taxonomyOptions('categories'),
+);
+export const listTrafficTiers = dropdownTrigger(
+    'listTrafficTiers',
+    'Traffic Tier',
+    'List Traffic Tiers',
+    { id: 'Top 10k', name: 'Top 10k' },
+    taxonomyOptions('traffic_tiers'),
+);
+
+const listAppsTrigger = dropdownTrigger(
+    'listApps',
+    'App',
+    'List Apps',
+    { id: 'c7d45447-7446-4eb8-9af6-b62c0bfdc3ed', name: 'Loyalty Points' },
+    pagedOptions(
+        async (client, cursor) => (await client.searchApps({ limit: 100, cursor })).body,
+        ({ id, name }) => ({ id, name }),
+    ),
+);
+export const listApps = {
+    ...listAppsTrigger,
+    operation: { ...listAppsTrigger.operation, canPaginate: true },
 } satisfies Trigger;
