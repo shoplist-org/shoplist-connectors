@@ -274,6 +274,13 @@ describe('Shoplist Zapier actions', () => {
         await expect(testApp(enrichDomains.operation.perform, { authData, inputData })).resolves.toEqual({ data: [] });
     });
 
+    it('gives the platform keys of an enriched store neutral labels', () => {
+        expect(enrichDomains.operation.outputFields).toEqual([
+            { key: 'data[]store__shopify_shop_id', label: 'Platform Shop ID' },
+            { key: 'data[]store__myshopify_domain', label: 'Platform Domain' },
+        ]);
+    });
+
     it('counts stores using the same filters as Find Stores', async () => {
         const body = { data: { count: 7, counted_at: '2026-01-01T00:00:00Z' } };
         shoplist()

@@ -232,6 +232,8 @@ export const enrichDomains = {
             },
         ],
         sample: { data: [{ input: 'shop.example', normalized: 'shop.example', outcome: 'found', store: storeSample }] },
+        // Each result nests its store, so the label overrides need the line-item path.
+        outputFields: storeOutputFields.map((field) => ({ ...field, key: `data[]store__${field.key}` })),
         perform: async (z: ZObject, bundle: Bundle<{ domains?: string | string[] }>) =>
             withShoplist(z, bundle, async (client) => {
                 // Zaps built before 1.2.0 hold every domain in one string, so entries still split.
