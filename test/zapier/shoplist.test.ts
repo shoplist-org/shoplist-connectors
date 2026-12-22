@@ -105,6 +105,21 @@ describe('Shoplist Zapier OAuth', () => {
         await expect(testApp(authentication.connectionLabel, { inputData })).resolves.toBe('Team Example');
     });
 
+    it('labels a connection to an unnamed team with its short workspace ID, never the app name', async () => {
+        shoplist()
+            .get('/v1/me')
+            .reply(200, {
+                data: {
+                    object: 'principal',
+                    kind: 'oauth',
+                    team: { id: '3f2a9c1e-0000-4000-8000-000000000000', name: null },
+                },
+            });
+
+        const inputData = await testApp(authentication.test, { authData });
+        await expect(testApp(authentication.connectionLabel, { inputData })).resolves.toBe('Workspace 3f2a9c1e');
+    });
+
     it('signals an automatic refresh on 401 and can replay with the refreshed access token', async () => {
         const oauth = authentication.oauth2Config;
         expect(oauth.autoRefresh).toBe(true);
@@ -184,7 +199,7 @@ describe('Shoplist Zapier actions', () => {
 
     it('rejects an out-of-range result limit before sending a request', async () => {
         await expect(testApp(findStores.operation.perform, { authData, inputData: { limit: 101 } })).rejects.toThrow(
-            'Return First N must be an integer from 1 to 100.',
+            'Maximum Results must be an integer from 1 to 100.',
         );
     });
 
@@ -239,6 +254,15 @@ describe('Shoplist Zapier actions', () => {
 
         const inputData = { domains: 'https://shop.example/, miss.example\nshop.example' };
         await expect(testApp(enrichDomains.operation.perform, { authData, inputData })).resolves.toEqual({ data });
+    });
+
+    it('enriches one domain per list entry and still splits an entry that holds several', async () => {
+        shoplist()
+            .post('/v1/stores/enrich', { domains: ['one.example', 'two.example', 'three.example'] })
+            .reply(200, { data: [] });
+
+        const inputData = { domains: ['one.example', 'two.example, three.example'] };
+        await expect(testApp(enrichDomains.operation.perform, { authData, inputData })).resolves.toEqual({ data: [] });
     });
 
     it('counts stores using the same filters as Find Stores', async () => {
@@ -327,13 +351,98 @@ describe('Shoplist Zapier actions', () => {
         await expect(testApp(findAppStores.operation.perform, { authData, inputData })).resolves.toEqual([store]);
     });
 
-    it('loads the hidden category dropdown from the API taxonomy', async () => {
+    it.each([
+        ['listCountries', 'countries'],
+        ['listCategories', 'categories'],
+        ['listTrafficTiers', 'traffic_tiers'],
+    ] as const)('loads the hidden %s dropdown from the API taxonomy', async (key, field) => {
         shoplist()
             .get('/v1/taxonomy')
-            .reply(200, { data: { categories: [{ value: 'category-id', label: 'Books' }] } });
-        expect(app.triggers.listCategories.display.hidden).toBe(true);
-        await expect(testApp(app.triggers.listCategories.operation.perform, { authData })).resolves.toEqual([
-            { id: 'category-id', name: 'Books' },
+            .reply(200, { data: { [field]: [{ value: 'value', label: 'Label' }] } });
+        const trigger = app.triggers[key];
+        expect(trigger.display.hidden).toBe(true);
+        await expect(testApp(trigger.operation.perform, { authData })).resolves.toEqual([
+            { id: 'value', name: 'Label' },
+        ]);
+    });
+
+    it.each([
+        {
+            trigger: app.triggers.listApps,
+            path: '/v1/apps/search',
+            body: { limit: 100 },
+            item: { id: 'app_example', name: 'Example App' },
+            option: { id: 'app_example', name: 'Example App' },
+        },
+        {
+            trigger: app.triggers.listContacts,
+            path: '/v1/contacts/search',
+            body: { filters: {}, limit: 50 },
+            item: { id: 'contact_example', masked_name: 'J*** D**', title: 'Founder' },
+            option: { id: 'contact_example', name: 'J*** D**, Founder' },
+        },
+    ])(
+        'pages the dropdown served by $path and stops after the last page',
+        async ({ trigger, path, body, item, option }) => {
+            let stored: string | undefined;
+            const perform = async (page: number) =>
+                trigger.operation.perform(
+                    {
+                        request: async ({ url, body: sent }: { url: string; body: string }) => {
+                            const cursor = page ? { cursor: 'next' } : {};
+                            expect(url).toBe(`${apiHost}${path}`);
+                            expect(JSON.parse(sent)).toEqual({ ...body, ...cursor });
+                            return {
+                                status: 200,
+                                headers: new Headers(),
+                                content: JSON.stringify({
+                                    data: [item],
+                                    has_more: !page,
+                                    next_cursor: page ? null : 'next',
+                                }),
+                            };
+                        },
+                        cursor: {
+                            get: async () => stored,
+                            set: async (value: string) => {
+                                stored = value;
+                            },
+                        },
+                    } as never,
+                    { authData, inputData: {}, meta: { page } } as never,
+                );
+
+            await expect(perform(0)).resolves.toEqual([option]);
+            await expect(perform(1)).resolves.toEqual([option]);
+            await expect(perform(2)).resolves.toEqual([]);
+        },
+    );
+
+    it('names no other service, uses plural verbs and keeps every existing key', () => {
+        const { version: _version, ...definition } = app;
+        const visible = JSON.stringify(definition, (key, value) =>
+            // Keys and OAuth settings never show in the editor.
+            ['key', 'dynamic', 'search', 'authentication'].includes(key) ? undefined : value,
+        );
+        expect(visible).not.toMatch(/shopify|app store/i);
+        for (const { display } of [...Object.values(app.searches), ...Object.values(app.creates)]) {
+            expect(display.description).toMatch(/^(Finds|Gets) .+\.$/);
+            expect(display.description).not.toContain('Shoplist');
+        }
+        // Renaming one of these would break saved Zaps.
+        expect(findAppStores.operation.inputFields.map(({ key }) => key)).toEqual([
+            'app',
+            'countries',
+            'categories',
+            'apps_any',
+            'traffic_tiers',
+            'shopify_plus_only',
+            'require_email',
+            'require_phone',
+            'filters',
+            'limit',
+            'sort',
+            'cursor',
         ]);
     });
 
