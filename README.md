@@ -1,6 +1,6 @@
 # Shoplist connectors
 
-Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The Zapier integration and the Make custom app support finding Shopify stores, apps, and contacts, enriching domains, counting stores, and finding stores that use a specific app.
+Workflow integrations for the [Shoplist REST API](https://shoplist.co/docs). The Zapier integration and the Make custom app support finding Shopify stores and apps, enriching domains, counting stores, and finding stores that use a specific app. The Make app also finds and reveals contacts.
 
 - `packages/client` provides the shared TypeScript client, the versioned OpenAPI snapshot, and partner OAuth constants.
 - `connectors/zapier` contains the Zapier actions and Shoplist partner OAuth configuration.
