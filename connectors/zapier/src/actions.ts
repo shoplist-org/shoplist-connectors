@@ -4,7 +4,6 @@ import type { SearchStoresInput, ShoplistClient, ShoplistResponse, StoreFilterFi
 // The Zapier build bundles the private client into the entry point.
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import {
-    advancedFiltersHelp,
     appStoresLimit,
     collectSearchPages,
     InvalidSearchCursor,
@@ -42,6 +41,9 @@ const booleanFieldOverrides: Partial<Record<keyof typeof storeBooleanFields, { l
     },
 };
 
+// The integration doesn't offer contact data, so the form leaves these filters out. Saved values still apply.
+const hiddenFilters = new Set(['require_email', 'require_phone']);
+
 const storeFilterFields = [
     ...Object.entries(storeListFields).map(([key, { label }]) => ({
         key,
@@ -50,22 +52,36 @@ const storeFilterFields = [
         list: true,
         ...listFieldOptions[key as keyof typeof storeListFields],
     })),
-    ...Object.entries(storeBooleanFields).map(([key, label]) => ({
-        key,
-        label,
-        type: 'boolean' as const,
-        ...booleanFieldOverrides[key as keyof typeof storeBooleanFields],
-    })),
-    { key: 'filters', label: 'Advanced Filters (JSON)', type: 'text' as const, helpText: advancedFiltersHelp },
+    ...Object.entries(storeBooleanFields)
+        .filter(([key]) => !hiddenFilters.has(key))
+        .map(([key, label]) => ({
+            key,
+            label,
+            type: 'boolean' as const,
+            ...booleanFieldOverrides[key as keyof typeof storeBooleanFields],
+        })),
+    {
+        key: 'filters',
+        label: 'Advanced Filters (JSON)',
+        type: 'text' as const,
+        helpText: 'Enter more filters as a JSON object. Form fields take priority over this JSON.',
+    },
 ];
 
-const storeSample = { id: 'store_example', object: 'store', domain: 'shop.example', name: 'Example Shop' };
-// Labels for output keys that would otherwise show a third-party mark in the Zap editor.
+const storeSample = {
+    id: '5f0c6a8e-3b7d-5c41-9a2e-6d1b8f4c2a90',
+    object: 'store',
+    domain: 'harborcoffee.example',
+    name: 'Harbor Coffee',
+};
+// Labels for output keys that are unclear on their own or would show a third-party mark in the Zap editor.
 const storeOutputFields = [
+    { key: 'id', label: 'Store ID' },
     { key: 'shopify_shop_id', label: 'Platform Shop ID' },
     { key: 'myshopify_domain', label: 'Platform Domain' },
 ];
 const appOutputFields = [
+    { key: 'id', label: 'App ID' },
     { key: 'app_store_url', label: 'Listing URL' },
     { key: 'built_for_shopify', label: 'Has Platform Quality Badge', type: 'boolean' as const },
 ];
@@ -231,7 +247,16 @@ export const enrichDomains = {
                 helpText: 'Add up to 100 storefront domains or URLs, one per entry.',
             },
         ],
-        sample: { data: [{ input: 'shop.example', normalized: 'shop.example', outcome: 'found', store: storeSample }] },
+        sample: {
+            data: [
+                {
+                    input: 'https://harborcoffee.example/',
+                    normalized: 'harborcoffee.example',
+                    outcome: 'found',
+                    store: storeSample,
+                },
+            ],
+        },
         // Each result nests its store, so the label overrides need the line-item path.
         outputFields: storeOutputFields.map((field) => ({ ...field, key: `data[]store__${field.key}` })),
         perform: async (z: ZObject, bundle: Bundle<{ domains?: string | string[] }>) =>
@@ -272,7 +297,12 @@ export const findApp = {
     display: { label: 'Find App', description: 'Finds an app by name or listing handle.' },
     operation: {
         inputFields: [appField],
-        sample: { id: 'app_example', object: 'app', handle: 'example-app', name: 'Example App' },
+        sample: {
+            id: 'c7d45447-7446-4eb8-9af6-b62c0bfdc3ed',
+            object: 'app',
+            handle: 'loyalty-points',
+            name: 'Loyalty Points',
+        },
         outputFields: appOutputFields,
         perform: async (z: ZObject, bundle: Bundle<{ app?: string }>) =>
             withShoplist(z, bundle, async (client) =>
@@ -321,7 +351,13 @@ export const findAppStores = {
     },
 } satisfies Search;
 
-function dropdownTrigger<K extends string>(key: K, noun: string, label: string, perform: DropdownPerform) {
+function dropdownTrigger<K extends string>(
+    key: K,
+    noun: string,
+    label: string,
+    sample: { id: string; name: string },
+    perform: DropdownPerform,
+) {
     return {
         key,
         noun,
@@ -330,7 +366,7 @@ function dropdownTrigger<K extends string>(key: K, noun: string, label: string, 
             description: `Triggers when ${noun.toLowerCase()} options load in a dropdown.`,
             hidden: true,
         },
-        operation: { perform },
+        operation: { perform, sample },
     } satisfies Trigger;
 }
 
@@ -366,18 +402,21 @@ export const listCountries = dropdownTrigger(
     'listCountries',
     'Country',
     'List Countries',
+    { id: 'US', name: 'United States' },
     taxonomyOptions('countries'),
 );
 export const listCategories = dropdownTrigger(
     'listCategories',
     'Category',
     'List Categories',
+    { id: '32e4d994-807a-4d54-912b-4762d452bd12', name: 'Apparel & Accessories' },
     taxonomyOptions('categories'),
 );
 export const listTrafficTiers = dropdownTrigger(
     'listTrafficTiers',
     'Traffic Tier',
     'List Traffic Tiers',
+    { id: 'Top 10k', name: 'Top 10k' },
     taxonomyOptions('traffic_tiers'),
 );
 
@@ -385,6 +424,7 @@ const listAppsTrigger = dropdownTrigger(
     'listApps',
     'App',
     'List Apps',
+    { id: 'c7d45447-7446-4eb8-9af6-b62c0bfdc3ed', name: 'Loyalty Points' },
     pagedOptions(
         async (client, cursor) => (await client.searchApps({ limit: 100, cursor })).body,
         ({ id, name }) => ({ id, name }),

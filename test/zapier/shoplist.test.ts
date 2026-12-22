@@ -276,6 +276,7 @@ describe('Shoplist Zapier actions', () => {
 
     it('gives the platform keys of an enriched store neutral labels', () => {
         expect(enrichDomains.operation.outputFields).toEqual([
+            { key: 'data[]store__id', label: 'Store ID' },
             { key: 'data[]store__shopify_shop_id', label: 'Platform Shop ID' },
             { key: 'data[]store__myshopify_domain', label: 'Platform Domain' },
         ]);
@@ -377,13 +378,13 @@ describe('Shoplist Zapier actions', () => {
         },
     );
 
-    it('names no other service, uses plural verbs and keeps every existing key', () => {
+    it('names no other service, uses plural verbs and keeps every published key', () => {
         const { version: _version, ...definition } = app;
         const visible = JSON.stringify(definition, (key, value) =>
             // Keys and OAuth settings never show in the editor.
             ['key', 'dynamic', 'search', 'authentication'].includes(key) ? undefined : value,
         );
-        expect(visible).not.toMatch(/shopify|app store/i);
+        expect(visible).not.toMatch(/shopify|app store|email|phone|contact/i);
         for (const { display } of [...Object.values(app.searches), ...Object.values(app.creates)]) {
             expect(display.description).toMatch(/^(Finds|Gets) .+\.$/);
             expect(display.description).not.toContain('Shoplist');
@@ -396,8 +397,6 @@ describe('Shoplist Zapier actions', () => {
             'apps_any',
             'traffic_tiers',
             'shopify_plus_only',
-            'require_email',
-            'require_phone',
             'filters',
             'limit',
             'sort',

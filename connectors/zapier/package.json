@@ -14,10 +14,10 @@
         "validate": "DISABLE_ZAPIER_ANALYTICS=1 NO_UPDATE_NOTIFIER=1 zapier-platform validate --without-style"
     },
     "dependencies": {
-        "zapier-platform-core": "19.3.0"
+        "zapier-platform-core": "19.4.0"
     },
     "devDependencies": {
         "esbuild": "0.28.2",
-        "zapier-platform-cli": "19.3.0"
+        "zapier-platform-cli": "19.4.0"
     }
 }
