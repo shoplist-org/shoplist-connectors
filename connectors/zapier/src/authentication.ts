@@ -5,7 +5,7 @@ import type { Authentication, Bundle, ZObject } from 'zapier-platform-core';
 
 import { withShoplist } from './client.js';
 
-const scope = partnerOAuth.scopes.join(' ');
+const scope = partnerOAuth.scopes.filter((name) => !name.startsWith('contacts:')).join(' ');
 
 const tokenRequest = {
     method: 'POST',

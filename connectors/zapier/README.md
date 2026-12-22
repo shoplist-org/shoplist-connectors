@@ -1,17 +1,15 @@
 # Shoplist for Zapier
 
-Connect a Shoplist workspace with partner OAuth. To use the contact actions with an existing connection, reconnect to grant the contact scopes.
+Connect a Shoplist workspace with partner OAuth. The integration covers stores and apps. People, contact details and company facts stay in the API and the dashboard.
 
-| Action                | Result                                                                   |
-| --------------------- | ------------------------------------------------------------------------ |
-| Find Stores           | Shopify stores that match your filters                                   |
-| Find Store            | One store by domain. A Shoplist store ID also works.                     |
-| Find App              | One app chosen by name, listing handle or Shoplist app ID                |
-| Enrich Domains        | A result for each of up to 100 domains or storefront URLs                |
-| Count Stores          | The number of Shopify stores that match your filters                     |
-| Find Contacts         | Masked previews of people at stores your team has unlocked in Shoplist   |
-| Reveal Contacts       | One outcome per ID for up to 10 contacts, with available email and phone |
-| Find Stores Using App | Shopify stores running a selected app                                    |
+| Action                | Result                                                    |
+| --------------------- | --------------------------------------------------------- |
+| Find Stores           | Shopify stores that match your filters                    |
+| Find Store            | One store by domain. A Shoplist store ID also works.      |
+| Find App              | One app chosen by name, listing handle or Shoplist app ID |
+| Enrich Domains        | A result for each of up to 100 domains or storefront URLs |
+| Count Stores          | The number of Shopify stores that match your filters      |
+| Find Stores Using App | Shopify stores running a selected app                     |
 
 Find Stores, Count Stores, and Find Stores Using App have structured filter fields. Countries, Categories, Apps and Traffic Tiers load their options from Shoplist, and each accepts several values. Use **Advanced Filters (JSON)** for additional filters. Filled form fields take priority.
 

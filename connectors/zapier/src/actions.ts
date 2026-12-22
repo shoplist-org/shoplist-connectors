@@ -1,26 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import type {
-    RevealContactsInput,
-    SearchContactsInput,
-    SearchStoresInput,
-    ShoplistClient,
-    ShoplistResponse,
-    StoreFilterFields,
-} from '@shoplist/api-client';
+import type { SearchStoresInput, ShoplistClient, ShoplistResponse, StoreFilterFields } from '@shoplist/api-client';
 // The Zapier build bundles the private client into the entry point.
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import {
     advancedFiltersHelp,
     appStoresLimit,
     collectSearchPages,
-    contactFields,
-    contactFilters,
-    contactSearchLimit,
-    creditLimitHelp,
     InvalidSearchCursor,
     mergeStoreFilters,
-    revealIdempotencyKey,
     ShoplistApiError,
     storeBooleanFields,
     storeListFields,
@@ -28,6 +16,9 @@ import {
 import type { Bundle, Create, Search, Trigger, ZObject } from 'zapier-platform-core';
 
 import { withShoplist } from './client.js';
+
+// The integration covers stores and apps, so it leaves out the company group.
+const include = ['location' as const, 'traffic' as const, 'apps' as const];
 
 const maxResults = 100;
 const defaultLimit = 25;
@@ -87,19 +78,6 @@ const appField = {
     required: true,
     dynamic: 'listApps.id.name',
     helpText: "Choose an app, or choose Custom to enter the handle from the app's listing URL.",
-};
-
-const contactSample = {
-    id: 'contact_example',
-    object: 'contact',
-    store_id: storeSample.id,
-    masked_name: 'J*** D**',
-    title: 'Operations Manager',
-    seniority: 'manager',
-    has_email: true,
-    has_phone: false,
-    has_linkedin: false,
-    revealed: false,
 };
 
 type SearchInput = StoreFilterFields & {
@@ -200,7 +178,7 @@ export const findStores = {
                         async (cursor, size) =>
                             (
                                 await client.searchStores(
-                                    { filters, sort, cursor, limit: size },
+                                    { filters, include, sort, cursor, limit: size },
                                     { idempotencyKey: randomUUID() },
                                 )
                             ).body,
@@ -229,7 +207,11 @@ export const findStore = {
         outputFields: storeOutputFields,
         perform: async (z: ZObject, bundle: Bundle<{ store?: string }>) =>
             withShoplist(z, bundle, async (client) =>
-                findOne(client.getStore(identifier(z, bundle.inputData.store, 'store domain'))),
+                findOne(
+                    client.getStore(identifier(z, bundle.inputData.store, 'store domain'), {
+                        include: include.join(','),
+                    }),
+                ),
             ),
     },
 } satisfies Search;
@@ -261,7 +243,7 @@ export const enrichDomains = {
                 if (domains.length < 1 || domains.length > 100) {
                     throw new z.errors.Error('Enter 1 to 100 storefront domains or URLs.', 'invalid_domains');
                 }
-                return (await client.enrichStores({ domains }, { idempotencyKey: randomUUID() })).body;
+                return (await client.enrichStores({ domains, include }, { idempotencyKey: randomUUID() })).body;
             }),
     },
 } satisfies Create;
@@ -297,98 +279,6 @@ export const findApp = {
     },
 } satisfies Search;
 
-export const findContacts = {
-    key: 'findContacts',
-    noun: 'Contact',
-    display: { label: 'Find Contacts', description: 'Finds people at stores your team has unlocked.' },
-    operation: {
-        inputFields: [
-            ...Object.entries(contactFields).map(([key, label]) => ({ key, label, type: 'string' as const })),
-            limitField(contactSearchLimit),
-            cursorField,
-        ],
-        sample: contactSample,
-        perform: async (
-            z: ZObject,
-            bundle: Bundle<NonNullable<SearchContactsInput['filters']> & Pick<SearchInput, 'limit' | 'cursor'>>,
-        ) =>
-            withShoplist(z, bundle, async (client) => {
-                const input = bundle.inputData;
-                const limit = searchLimit(z, input.limit, contactSearchLimit.max, contactSearchLimit.default);
-                const filters = contactFilters(input);
-                return searchResults(
-                    z,
-                    collectSearchPages(
-                        async (cursor, size) => (await client.searchContacts({ filters, cursor, limit: size })).body,
-                        input.cursor?.trim() || undefined,
-                        limit,
-                    ),
-                );
-            }),
-    },
-} satisfies Search;
-
-export const revealContacts = {
-    key: 'revealContacts',
-    noun: 'Contact',
-    display: {
-        label: 'Reveal Contacts',
-        description: 'Gets available email addresses and phone numbers for up to 10 contacts.',
-    },
-    operation: {
-        inputFields: [
-            {
-                key: 'contact_ids',
-                label: 'Contacts',
-                type: 'string',
-                list: true,
-                required: true,
-                dynamic: 'listContacts.id.name',
-                helpText: 'Choose up to 10 people, or choose Custom to map results from Find Contacts.',
-            },
-            {
-                key: 'max_credits',
-                label: 'Credit Limit',
-                type: 'integer',
-                default: '0',
-                required: true,
-                helpText: creditLimitHelp,
-            },
-        ],
-        sample: {
-            data: [
-                {
-                    contact_id: contactSample.id,
-                    outcome: 'revealed',
-                    contact: {
-                        ...contactSample,
-                        full_name: 'Jane Doe',
-                        email: 'jane@shop.example',
-                        phone: null,
-                        linkedin_url: null,
-                        revealed: true,
-                    },
-                },
-            ],
-        },
-        perform: async (z: ZObject, bundle: Bundle<{ contact_ids?: string[]; max_credits?: number | string }>) =>
-            withShoplist(z, bundle, async (client) => {
-                const input: RevealContactsInput = {
-                    contact_ids: bundle.inputData.contact_ids ?? [],
-                    max_credits: Number(bundle.inputData.max_credits ?? 0),
-                };
-                let key: string;
-                try {
-                    key = revealIdempotencyKey(input);
-                } catch (error) {
-                    if (error instanceof TypeError) throw new z.errors.Error(error.message, 'invalid_reveal');
-                    throw error;
-                }
-                return (await client.revealContacts(input, { idempotencyKey: key })).body;
-            }),
-    },
-} satisfies Create;
-
 export const findAppStores = {
     key: 'findAppStores',
     noun: 'Store',
@@ -417,7 +307,7 @@ export const findAppStores = {
                             (
                                 await client.listAppStores(
                                     app,
-                                    { filters, sort, cursor, limit: size },
+                                    { filters, include, sort, cursor, limit: size },
                                     { idempotencyKey: randomUUID() },
                                 )
                             ).body,
@@ -501,19 +391,4 @@ const listAppsTrigger = dropdownTrigger(
 export const listApps = {
     ...listAppsTrigger,
     operation: { ...listAppsTrigger.operation, canPaginate: true },
-} satisfies Trigger;
-
-const listContactsTrigger = dropdownTrigger(
-    'listContacts',
-    'Contact',
-    'List Contacts',
-    pagedOptions(
-        async (client, cursor) =>
-            (await client.searchContacts({ filters: {}, limit: contactSearchLimit.max, cursor })).body,
-        ({ id, masked_name: name, title }) => ({ id, name: title ? `${name}, ${title}` : name }),
-    ),
-);
-export const listContacts = {
-    ...listContactsTrigger,
-    operation: { ...listContactsTrigger.operation, canPaginate: true },
 } satisfies Trigger;
