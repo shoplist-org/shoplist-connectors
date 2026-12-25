@@ -470,14 +470,14 @@ describe('Make Custom App', () => {
         expect(connection.oauth.codeFiles.common).toBe('.secrets/oauth-common.json');
         expect(readBlock(connection.oauth, 'defaultScope')).toEqual(partnerOAuth.scopes);
         const scopeList = readBlock<Record<string, string>>(connection.oauth, 'scopeList');
-        expect(Object.keys(scopeList)).toEqual([...partnerOAuth.scopes, 'exports:write', 'usage:read']);
+        expect(Object.keys(scopeList)).toEqual([...partnerOAuth.scopes, 'usage:read']);
         expect(scopeList['lists:read']).toBe('Read your store lists, with your notes and statuses.');
         expect(readBlock<Field[]>(connection.oauth, 'params')).toEqual([
             expect.objectContaining({ name: 'clientId', type: 'text', required: false, advanced: true }),
             expect.objectContaining({ name: 'clientSecret', type: 'password', required: false, advanced: true }),
             expect.objectContaining({
                 name: 'additionalScopes',
-                options: ['exports:write', 'usage:read'].map((scope) => ({ value: scope, label: scope })),
+                options: ['usage:read'].map((scope) => ({ value: scope, label: scope })),
             }),
         ]);
         expect(oauth.authorize).toMatchObject({
