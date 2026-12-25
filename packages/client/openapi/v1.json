@@ -7535,7 +7535,7 @@
                 "operationId": "listListStores",
                 "tags": ["Lists"],
                 "summary": "List the stores on a store list",
-                "description": "Returns the stores a list shows, the newest to join first, each with why it is there, its status and your note. Send joined_after to get only the stores that joined later. Lists refresh once a day, so checking every few hours is enough. The plan limits how many stores of a list are returned, as it does in Shoplist. Each distinct returned store counts once per billing period.",
+                "description": "Returns the stores a list shows, the newest to join first, each with why it is there, its status and your note. Send the newest joined_at you have received as joined_after to get only the stores that joined later. Lists refresh once a day, so checking every few hours is enough. The plan limits how many stores of a list are returned, as it does in Shoplist. Each distinct returned store counts once per billing period.",
                 "security": [
                     {
                         "bearerAuth": []
@@ -7585,7 +7585,7 @@
                         "in": "query",
                         "required": false,
                         "schema": {
-                            "description": "Return only stores that joined the list after this UTC time.",
+                            "description": "Return only stores that joined the list after this UTC time. Send a joined_at you received, not the time of your check.",
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
@@ -7659,7 +7659,7 @@
                                                                 "type": "null"
                                                             }
                                                         ],
-                                                        "description": "The UTC time when the store joined the list, or null when it was there from the start."
+                                                        "description": "The UTC time when the store joined the list, or null when the list does not count it as new, such as a store it opened with."
                                                     },
                                                     "status": {
                                                         "type": "string",

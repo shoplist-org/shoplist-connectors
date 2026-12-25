@@ -190,7 +190,7 @@ export interface paths {
         };
         /**
          * List the stores on a store list
-         * @description Returns the stores a list shows, the newest to join first, each with why it is there, its status and your note. Send joined_after to get only the stores that joined later. Lists refresh once a day, so checking every few hours is enough. The plan limits how many stores of a list are returned, as it does in Shoplist. Each distinct returned store counts once per billing period.
+         * @description Returns the stores a list shows, the newest to join first, each with why it is there, its status and your note. Send the newest joined_at you have received as joined_after to get only the stores that joined later. Lists refresh once a day, so checking every few hours is enough. The plan limits how many stores of a list are returned, as it does in Shoplist. Each distinct returned store counts once per billing period.
          */
         get: operations["listListStores"];
         put?: never;
@@ -3915,7 +3915,7 @@ export interface operations {
                             reason: string | null;
                             /** @description The UTC time when that was first seen. */
                             reason_at: string | null;
-                            /** @description The UTC time when the store joined the list, or null when it was there from the start. */
+                            /** @description The UTC time when the store joined the list, or null when the list does not count it as new, such as a store it opened with. */
                             joined_at: string | null;
                             /**
                              * @description Where the team is with the store.
