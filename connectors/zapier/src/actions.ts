@@ -434,3 +434,99 @@ export const listApps = {
     ...listAppsTrigger,
     operation: { ...listAppsTrigger.operation, canPaginate: true },
 } satisfies Trigger;
+
+/** Lists that share a name are told apart by how many stores they hold. */
+const listListsTrigger = dropdownTrigger(
+    'listLists',
+    'List',
+    'List Store Lists',
+    { id: '0f8f7a52-6a0e-4a53-9f0b-0d7c1f6f2b11', name: 'Stores to call (214 stores)' },
+    pagedOptions(
+        async (client, cursor) => (await client.listLists({ limit: 100, cursor })).body,
+        ({ id, name, store_count: count }) => ({
+            id,
+            name: `${name} (${count.toLocaleString('en-US')} ${count === 1 ? 'store' : 'stores'})`,
+        }),
+    ),
+);
+export const listLists = {
+    ...listListsTrigger,
+    operation: { ...listListsTrigger.operation, canPaginate: true },
+} satisfies Trigger;
+
+// Lists refresh once a day. Three days covers a paused poll without reading a whole list again
+// when a new billing period starts.
+const newStoreWindowMs = 3 * 24 * 60 * 60 * 1000;
+const sampleSize = 3;
+
+export const newListStore = {
+    key: 'newListStore',
+    noun: 'Store',
+    display: {
+        label: 'New Store on a List',
+        description: 'Triggers when a store joins one of your lists, with the reason it is there.',
+    },
+    operation: {
+        type: 'polling' as const,
+        inputFields: [
+            {
+                key: 'list',
+                label: 'List',
+                type: 'string' as const,
+                required: true,
+                dynamic: 'listLists.id.name',
+                helpText: 'Choose the list to watch. Lists refresh once a day.',
+            },
+        ],
+        sample: {
+            ...storeSample,
+            reason: 'Dropped Example Reviews',
+            reason_at: '2026-12-01T18:00:00Z',
+            joined_at: '2026-12-02T12:00:00.000000Z',
+            list_status: 'replied',
+            note: null,
+        },
+        outputFields: [
+            { key: 'reason', label: 'Reason' },
+            { key: 'reason_at', label: 'Reason Date', type: 'datetime' as const },
+            { key: 'joined_at', label: 'Joined List At', type: 'datetime' as const },
+            { key: 'list_status', label: 'Your Status' },
+            { key: 'note', label: 'Your Note' },
+            ...storeOutputFields,
+        ],
+        // Zapier starts a Zap for each store ID it has not seen before.
+        perform: async (z: ZObject, bundle: Bundle<{ list?: string }>) =>
+            withShoplist(z, bundle, async (client) => {
+                const list = identifier(z, bundle.inputData.list, 'list');
+                // Setting up a Zap needs an example, and a quiet list has no new stores to show.
+                const sampling = Boolean(bundle.meta?.isLoadingSample);
+                const joined_after = sampling ? undefined : new Date(Date.now() - newStoreWindowMs).toISOString();
+                const found = await searchResults(
+                    z,
+                    collectSearchPages(
+                        async (cursor, limit) =>
+                            (
+                                await client.listListStores(list, {
+                                    include: include.join(','),
+                                    joined_after,
+                                    cursor,
+                                    limit,
+                                })
+                            ).body,
+                        undefined,
+                        sampling ? sampleSize : Number.POSITIVE_INFINITY,
+                        maxResults,
+                    ),
+                );
+                return found.map(({ store, reason, reason_at, joined_at, status, note }) => ({
+                    ...store,
+                    reason,
+                    reason_at,
+                    joined_at,
+                    // `status` says whether the store is open.
+                    list_status: status,
+                    note,
+                }));
+            }),
+    },
+} satisfies Trigger;

@@ -11,7 +11,9 @@ import {
     listApps,
     listCategories,
     listCountries,
+    listLists,
     listTrafficTiers,
+    newListStore,
 } from './actions.js';
 import { authentication } from './authentication.js';
 import { withExplicitInputCleaning } from './clean-input.js';
@@ -27,6 +29,8 @@ export default defineApp({
         listCategories,
         listTrafficTiers,
         listApps,
+        listLists,
+        newListStore,
     }),
     searches: withExplicitInputCleaning({ findStores, findStore, findApp, findAppStores }),
     creates: withExplicitInputCleaning({ enrichDomains, countStores }),
