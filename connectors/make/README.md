@@ -1,22 +1,29 @@
 # Shoplist for Make
 
-To connect with **Shoplist OAuth 2.0**, leave the advanced client fields empty, click **Save**, and approve access on Shoplist. Fill in the advanced fields if Shoplist gave you your own partner client. Authorize an existing OAuth connection again to add the contact scopes. If you use a workspace API key, grant it `contacts:search` and `contacts:reveal` for the contact modules.
+To connect with **Shoplist OAuth 2.0**, leave the advanced client fields empty, click **Save**, and approve access on Shoplist. Fill in the advanced fields if Shoplist gave you your own partner client. Authorize an existing OAuth connection again to add the contact and list scopes. If you use a workspace API key, grant it `contacts:search` and `contacts:reveal` for the contact modules and `lists:read` for the list trigger.
 
-| Module                   | Result                                                                   |
-| ------------------------ | ------------------------------------------------------------------------ |
-| Find stores              | Shopify stores that match your filters                                   |
-| Get a store              | One store by domain or Shoplist store ID                                 |
-| Get an app               | One app by Shopify App Store handle or Shoplist app ID                   |
-| Enrich domains           | A result for each of up to 100 domains or storefront URLs                |
-| Count stores             | The number of Shopify stores that match your filters                     |
-| Find contacts            | Masked previews of people at stores your team has unlocked in Shoplist   |
-| Reveal contacts          | One outcome per ID for up to 10 contacts, with available email and phone |
-| Find stores using an app | Shopify stores running a selected app                                    |
-| Make an API Call         | Status code, headers, and body from an authorized Shoplist API request   |
+| Module                     | Result                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| Find stores                | Shopify stores that match your filters                                         |
+| Get a store                | One store by domain or Shoplist store ID                                       |
+| Get an app                 | One app by Shopify App Store handle or Shoplist app ID                         |
+| Enrich domains             | A result for each of up to 100 domains or storefront URLs                      |
+| Count stores               | The number of Shopify stores that match your filters                           |
+| Find contacts              | Masked previews of people at stores your team has unlocked in Shoplist         |
+| Reveal contacts            | One outcome per ID for up to 10 contacts, with available email and phone       |
+| Find stores using an app   | Shopify stores running a selected app                                          |
+| Watch new stores on a list | One bundle for each store that joins a store list, with the reason it is there |
+| Make an API Call           | Status code, headers, and body from an authorized Shoplist API request         |
 
 Find stores, Count stores, and Find stores using an app have structured fields, including a category dropdown from Shoplist taxonomy. Use **Advanced filters (JSON)** for additional filters. Filled form fields take priority.
 
 Search modules follow Shoplist cursors and emit a bundle for each result, up to **Limit**. Set **Cursor** to resume a search with the same inputs.
+
+**Watch new stores on a list** is a polling trigger. Choose a list and where to start. Each run reads every store that joined since the last one it processed and returns the oldest first, up to **Limit**. The next run continues with the rest. A run reads at most the 3,200 newest stores, which is Make's ceiling. Stores the list doesn't count as new have no join date, and the trigger leaves them out.
+
+Lists refresh once a day. A refresh dates its stores when it starts and shows them when it ends, so **From now on** skips a refresh that is already running. To include it, start **Since specific date** with an earlier date.
+
+After that first choice, the start time comes from the newest store the trigger has returned, never from the clock. It goes back one second because Make keeps dates to the millisecond and many stores join a list at the same moment. Make drops the stores it has already processed.
 
 For **Make an API Call**, enter a path relative to `https://api.shoplist.co/v1`, such as `/taxonomy`. Enter query parameters in their own fields. The module sends the path to the Shoplist API and shows its errors for invalid routes. The connection supplies the Authorization header even if you enter one. For OAuth access to `/usage`, create a connection with `usage:read` under **Additional scopes**.
 
@@ -50,7 +57,7 @@ A failed create stops the deploy and leaves a mapping with `remote: null`. Inspe
 
 ## README and groups
 
-`app/readme.md` is the README that Make shows for the app. `app/groups.json` sorts the modules into Stores, Apps, Contacts and Other in the module picker. `pnpm deploy:make --live` uploads both.
+`app/readme.md` is the README that Make shows for the app. `app/groups.json` sorts the modules into Stores, Lists, Apps, Contacts and Other in the module picker. `pnpm deploy:make --live` uploads both.
 
 ## App icon
 

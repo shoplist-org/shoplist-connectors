@@ -1,0 +1,13 @@
+{
+    "qs": {
+        "limit": 100,
+        "joined_after": "1970-01-01T00:00:00Z"
+    },
+    "response": {
+        "limit": 100,
+        "output": {
+            "label": "{{ifempty(item.store.name, item.store.domain)}}",
+            "date": "{{parseDate(item.joined_at)}}"
+        }
+    }
+}

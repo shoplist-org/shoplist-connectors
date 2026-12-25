@@ -57,7 +57,7 @@ describe('Shoplist Zapier OAuth', () => {
     it('renders the partner authorization URL and opts into Zapier-managed PKCE', async () => {
         const oauth = authentication.oauth2Config;
         expect(oauth.enablePkce).toBe(true);
-        expect(oauth.scope).toBe('offline_access stores:read apps:read');
+        expect(oauth.scope).toBe('offline_access stores:read apps:read lists:read');
         const url = new URL(
             String(
                 await testApp(oauth.authorizeUrl, { inputData: { redirect_uri: redirectUri, state: 'fake-state' } }),
@@ -341,6 +341,14 @@ describe('Shoplist Zapier actions', () => {
             item: { id: 'app_example', name: 'Example App' },
             option: { id: 'app_example', name: 'Example App' },
         },
+        {
+            trigger: app.triggers.listLists,
+            path: '/v1/lists',
+            body: undefined,
+            item: { id: 'list_one', name: 'Changed theme', store_count: 1214 },
+            // Lists can share a name, so each says how many stores it holds.
+            option: { id: 'list_one', name: 'Changed theme (1,214 stores)' },
+        },
     ])(
         'pages the dropdown served by $path and stops after the last page',
         async ({ trigger, path, body, item, option }) => {
@@ -348,10 +356,14 @@ describe('Shoplist Zapier actions', () => {
             const perform = async (page: number) =>
                 trigger.operation.perform(
                     {
-                        request: async ({ url, body: sent }: { url: string; body: string }) => {
+                        request: async ({ url, body: sent }: { url: string; body?: string }) => {
                             const cursor = page ? { cursor: 'next' } : {};
-                            expect(url).toBe(`${apiHost}${path}`);
-                            expect(JSON.parse(sent)).toEqual({ ...body, ...cursor });
+                            const { origin, pathname, searchParams } = new URL(url);
+                            expect(origin + pathname).toBe(`${apiHost}${path}`);
+                            expect(sent ? JSON.parse(sent) : Object.fromEntries(searchParams)).toEqual({
+                                ...(body ?? { limit: '100' }),
+                                ...cursor,
+                            });
                             return {
                                 status: 200,
                                 headers: new Headers(),
@@ -378,6 +390,68 @@ describe('Shoplist Zapier actions', () => {
         },
     );
 
+    describe('New Store on a List', () => {
+        const { perform } = app.triggers.newListStore.operation;
+        const joined = (id: string) => ({
+            object: 'list_store',
+            reason: 'Dropped Example Reviews',
+            reason_at: '2026-12-01T18:00:00Z',
+            joined_at: '2026-12-02T12:00:00.000000Z',
+            status: 'contacted',
+            note: 'Call Monday',
+            store: { ...store, id, status: 'open' },
+        });
+        const inputData = { list: 'list_one' };
+
+        it('returns every store that joined in the last three days, by its own ID', async () => {
+            vi.useFakeTimers({ now: new Date('2026-12-04T00:00:00Z'), toFake: ['Date'] });
+            const query = { include: include.join(','), joined_after: '2026-12-01T00:00:00.000Z', limit: 100 };
+            shoplist()
+                .get('/v1/lists/list_one/stores')
+                .query(query)
+                .reply(200, { data: [joined('store_one')], has_more: true, next_cursor: 'next' })
+                .get('/v1/lists/list_one/stores')
+                .query({ ...query, cursor: 'next' })
+                .reply(200, { data: [joined('store_two')], has_more: false, next_cursor: null });
+
+            const found = await testApp(perform, { authData, inputData });
+            expect(found.map(({ id }) => id)).toEqual(['store_one', 'store_two']);
+            expect(found[0]).toEqual({
+                ...store,
+                id: 'store_one',
+                status: 'open',
+                reason: 'Dropped Example Reviews',
+                reason_at: '2026-12-01T18:00:00Z',
+                joined_at: '2026-12-02T12:00:00.000000Z',
+                list_status: 'contacted',
+                note: 'Call Monday',
+            });
+            vi.useRealTimers();
+        });
+
+        it('shows a few of the stores already on the list while a Zap is being set up', async () => {
+            shoplist()
+                .get('/v1/lists/list_one/stores')
+                .query({ include: include.join(','), limit: 3 })
+                .reply(200, {
+                    data: ['store_one', 'store_two', 'store_three'].map(joined),
+                    has_more: true,
+                    next_cursor: 'next',
+                });
+            await expect(
+                testApp(perform, { authData, inputData, meta: { isLoadingSample: true } as never }),
+            ).resolves.toHaveLength(3);
+        });
+
+        it('says so when the allowance is used up, instead of finding nothing', async () => {
+            shoplist()
+                .get('/v1/lists/list_one/stores')
+                .query(true)
+                .reply(402, problem('allowance_exceeded', 'The store allowance is used.'), problemHeaders);
+            await expect(testApp(perform, { authData, inputData })).rejects.toThrow('The store allowance is used.');
+        });
+    });
+
     it('names no other service, uses plural verbs and keeps every published key', () => {
         const { version: _version, ...definition } = app;
         const visible = JSON.stringify(definition, (key, value) =>
@@ -387,6 +461,10 @@ describe('Shoplist Zapier actions', () => {
         expect(visible).not.toMatch(/shopify|app store|email|phone|contact/i);
         for (const { display } of [...Object.values(app.searches), ...Object.values(app.creates)]) {
             expect(display.description).toMatch(/^(Finds|Gets) .+\.$/);
+            expect(display.description).not.toContain('Shoplist');
+        }
+        for (const { display } of Object.values(app.triggers)) {
+            expect(display.description).toMatch(/^Triggers when .+\.$/);
             expect(display.description).not.toContain('Shoplist');
         }
         // Renaming one of these would break saved Zaps.

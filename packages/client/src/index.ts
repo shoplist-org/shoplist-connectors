@@ -30,6 +30,10 @@ export type GetAppResponse = JsonResponse<operations['getApp']>;
 export type SearchAppsResponse = JsonResponse<operations['searchApps']>;
 export type SearchContactsResponse = JsonResponse<operations['searchContacts']>;
 export type RevealContactsResponse = JsonResponse<operations['revealContacts']>;
+export type ListListsQuery = NonNullable<operations['listLists']['parameters']['query']>;
+export type ListListsResponse = JsonResponse<operations['listLists']>;
+export type ListListStoresQuery = NonNullable<operations['listListStores']['parameters']['query']>;
+export type ListListStoresResponse = JsonResponse<operations['listListStores']>;
 export type ListAppStoresResponse = JsonResponse<operations['listAppStores']>;
 export type GetTaxonomyResponse = JsonResponse<operations['getTaxonomy']>;
 export type MeResponse = JsonResponse<operations['getMe']>;
@@ -122,6 +126,13 @@ function pathSegment(value: string): string {
     return encodeURIComponent(value);
 }
 
+function queryString(query: Record<string, string | number | undefined> = {}): string {
+    const given = Object.entries(query).flatMap(([name, value]) =>
+        value === undefined ? [] : [[name, String(value)]],
+    );
+    return given.length ? `?${new URLSearchParams(given)}` : '';
+}
+
 export class ShoplistClient {
     private readonly baseUrl: string;
     private readonly fetcher: ShoplistFetch;
@@ -174,8 +185,7 @@ export class ShoplistClient {
         store: operations['getStore']['parameters']['path']['store'],
         query?: GetStoreQuery,
     ): Promise<ShoplistResponse<GetStoreResponse>> {
-        const search = query?.include === undefined ? '' : `?${new URLSearchParams({ include: query.include })}`;
-        return this.request('GET', `/v1/stores/${pathSegment(store)}${search}`);
+        return this.request('GET', `/v1/stores/${pathSegment(store)}${queryString(query)}`);
     }
 
     async getApp(app: operations['getApp']['parameters']['path']['app']): Promise<ShoplistResponse<GetAppResponse>> {
@@ -203,6 +213,17 @@ export class ShoplistClient {
         options?: IdempotencyOptions,
     ): Promise<ShoplistResponse<ListAppStoresResponse>> {
         return this.request('POST', `/v1/apps/${pathSegment(app)}/stores`, input, options);
+    }
+
+    async listLists(query?: ListListsQuery): Promise<ShoplistResponse<ListListsResponse>> {
+        return this.request('GET', `/v1/lists${queryString(query)}`);
+    }
+
+    async listListStores(
+        list: operations['listListStores']['parameters']['path']['list'],
+        query?: ListListStoresQuery,
+    ): Promise<ShoplistResponse<ListListStoresResponse>> {
+        return this.request('GET', `/v1/lists/${pathSegment(list)}/stores${queryString(query)}`);
     }
 
     async getTaxonomy(): Promise<ShoplistResponse<GetTaxonomyResponse>> {

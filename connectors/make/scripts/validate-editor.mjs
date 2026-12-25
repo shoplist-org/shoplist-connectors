@@ -24,6 +24,7 @@ const schemaForBlock = {
     params: 'parameters.json',
     staticParams: 'parameters.json',
     mappableParams: 'parameters.json',
+    epoch: 'epoch.json',
     interface: 'parameters.json',
     samples: 'samples.json',
     scope: 'scope.json',

@@ -161,6 +161,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your store lists
+         * @description Returns the store lists that the person who created the API key or approved the connection can open, newest first, up to 100.
+         */
+        get: operations["listLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lists/{list}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the stores on a store list
+         * @description Returns the stores a list shows, the newest to join first, each with why it is there, its status and your note. Send the newest joined_at you have received as joined_after to get only the stores that joined later. Lists refresh once a day, so checking every few hours is enough. The plan limits how many stores of a list are returned, as it does in Shoplist. Each distinct returned store counts once per billing period.
+         */
+        get: operations["listListStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stores/{store}": {
         parameters: {
             query?: never;
@@ -235,6 +275,66 @@ export interface paths {
          * @description Returns a page of matching stores. With id order, a store record that keeps matching is never repeated or skipped. In top and newest order, a store whose score or record date changes between pages can move. Use id order to sync a full result set. A page can contain fewer stores than the limit even when has_more is true because records without usable domains are omitted and records that resolve to the same store appear once per page. Each distinct returned store counts once per billing period.
          */
         post: operations["searchStores"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue a Project Tile generation job
+         * @description Asynchronously queues a Project Tile dossier and proposal page generation job. Poll GET /v1/tile-jobs/{id} until status is ok, then fetch GET /v1/tiles/{tile_id}/dossier.
+         */
+        post: operations["createTile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tile-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a Project Tile generation job status
+         * @description Returns the current status, run profile, cost trace summary, and resulting tile_id / tile_url for a team-owned tile generation job.
+         */
+        get: operations["getTileJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tiles/{id}/dossier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a Project Tile headless dossier and outreach touchpoints
+         * @description Returns the team-owned structured dossier, multi-channel outreach touchpoints, and masked contact previews (never raw emails or phones).
+         */
+        get: operations["getTileDossier"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -770,7 +870,7 @@ export interface operations {
                                 name: string | null;
                             } | null;
                             /** @description The public API permissions granted to the caller. */
-                            scopes: ("stores:read" | "apps:read" | "contacts:search" | "contacts:reveal" | "exports:write" | "events:read" | "webhooks:write" | "usage:read")[];
+                            scopes: ("stores:read" | "apps:read" | "lists:read" | "contacts:search" | "contacts:reveal" | "exports:write" | "events:read" | "webhooks:write" | "usage:read")[];
                         };
                     };
                 };
@@ -1437,6 +1537,46 @@ export interface operations {
                          * @default []
                          */
                         traffic_tiers?: string[];
+                        /**
+                         * @description Match stores by estimated monthly visits, from Chrome popularity data. Stores without an estimate never match.
+                         * @default []
+                         */
+                        monthly_visit_ranges?: ("Under 50K" | "50K–200K" | "200K–1M" | "1M–5M" | "5M–20M" | "20M+")[];
+                        /**
+                         * @description Match stores by the estimated headcount of the company behind them. Most stores have no estimate, and those never match.
+                         * @default []
+                         */
+                        employee_ranges?: ("1–10" | "11–50" | "51–200" | "201–500" | "501–1,000" | "1,001–5,000" | "5,001–10,000" | "10,001+")[];
+                        /**
+                         * @description Match stores whose real Chrome visitors have a good (passes) or poor (fails) experience on all of Google's Core Web Vitals. Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        core_web_vitals?: ("passes" | "fails")[];
+                        /**
+                         * @description Match stores by how long the main content takes to appear for real Chrome visitors (Largest Contentful Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        loading_times?: ("Up to 1 s" | "1.1–1.5 s" | "1.6–2.5 s" | "2.6–4 s" | "Over 4 s")[];
+                        /**
+                         * @description Match stores by how quickly the page reacts to a tap or click for real Chrome visitors (Interaction to Next Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        tap_response_times?: ("Up to 100 ms" | "125–200 ms" | "225–500 ms" | "Over 500 ms")[];
+                        /**
+                         * @description Match stores by how much the page jumps around while it loads for real Chrome visitors (Cumulative Layout Shift). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        layout_shifts?: ("0" | "0.05–0.1" | "0.15–0.25" | "Over 0.25")[];
+                        /**
+                         * @description Match stores by how well AI shopping assistants can read the store, 0 to 100. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_scores?: ("80–100" | "60–79" | "40–59" | "Under 40")[];
+                        /**
+                         * @description Match stores missing any of these things AI shopping assistants look for. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_gaps?: ("Product data" | "Price data" | "Stock data" | "Brand data" | "Barcodes (GTIN)" | "Review ratings" | "Shipping & returns" | "Price in the HTML" | "Text in the HTML" | "One main heading" | "Main content tag" | "Meta description" | "Image alt text" | "Button names" | "Organization data" | "Agent payments" | "Returns answer")[];
                         /**
                          * @description Match stores using one of these theme IDs.
                          * @default []
@@ -2731,6 +2871,46 @@ export interface operations {
                          */
                         traffic_tiers?: string[];
                         /**
+                         * @description Match stores by estimated monthly visits, from Chrome popularity data. Stores without an estimate never match.
+                         * @default []
+                         */
+                        monthly_visit_ranges?: ("Under 50K" | "50K–200K" | "200K–1M" | "1M–5M" | "5M–20M" | "20M+")[];
+                        /**
+                         * @description Match stores by the estimated headcount of the company behind them. Most stores have no estimate, and those never match.
+                         * @default []
+                         */
+                        employee_ranges?: ("1–10" | "11–50" | "51–200" | "201–500" | "501–1,000" | "1,001–5,000" | "5,001–10,000" | "10,001+")[];
+                        /**
+                         * @description Match stores whose real Chrome visitors have a good (passes) or poor (fails) experience on all of Google's Core Web Vitals. Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        core_web_vitals?: ("passes" | "fails")[];
+                        /**
+                         * @description Match stores by how long the main content takes to appear for real Chrome visitors (Largest Contentful Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        loading_times?: ("Up to 1 s" | "1.1–1.5 s" | "1.6–2.5 s" | "2.6–4 s" | "Over 4 s")[];
+                        /**
+                         * @description Match stores by how quickly the page reacts to a tap or click for real Chrome visitors (Interaction to Next Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        tap_response_times?: ("Up to 100 ms" | "125–200 ms" | "225–500 ms" | "Over 500 ms")[];
+                        /**
+                         * @description Match stores by how much the page jumps around while it loads for real Chrome visitors (Cumulative Layout Shift). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        layout_shifts?: ("0" | "0.05–0.1" | "0.15–0.25" | "Over 0.25")[];
+                        /**
+                         * @description Match stores by how well AI shopping assistants can read the store, 0 to 100. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_scores?: ("80–100" | "60–79" | "40–59" | "Under 40")[];
+                        /**
+                         * @description Match stores missing any of these things AI shopping assistants look for. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_gaps?: ("Product data" | "Price data" | "Stock data" | "Brand data" | "Barcodes (GTIN)" | "Review ratings" | "Shipping & returns" | "Price in the HTML" | "Text in the HTML" | "One main heading" | "Main content tag" | "Meta description" | "Image alt text" | "Button names" | "Organization data" | "Agent payments" | "Returns answer")[];
+                        /**
                          * @description Match stores using one of these theme IDs.
                          * @default []
                          */
@@ -3318,6 +3498,745 @@ export interface operations {
                         type?: "https://shoplist.co/docs/errors#api_access_suspended";
                         /** @constant */
                         title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "insufficient_scope";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#insufficient_scope";
+                        /** @constant */
+                        title?: "Insufficient scope";
+                        /** @constant */
+                        status?: 403;
+                    });
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "not_found";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#not_found";
+                        /** @constant */
+                        title?: "Not found";
+                        /** @constant */
+                        status?: 404;
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "rate_limited";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#rate_limited";
+                        /** @constant */
+                        title?: "Rate limit exceeded";
+                        /** @constant */
+                        status?: 429;
+                    };
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "internal_error";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#internal_error";
+                        /** @constant */
+                        title?: "Internal error";
+                        /** @constant */
+                        status?: 500;
+                    };
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "service_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#service_unavailable";
+                        /** @constant */
+                        title?: "Service unavailable";
+                        /** @constant */
+                        status?: 503;
+                    };
+                };
+            };
+        };
+    };
+    listLists: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "object": "list",
+                     *           "id": "0f8f7a52-6a0e-4a53-9f0b-0d7c1f6f2b11",
+                     *           "name": "Dropped Example Reviews",
+                     *           "url": "https://app.shoplist.co/store-lists/0f8f7a52-6a0e-4a53-9f0b-0d7c1f6f2b11",
+                     *           "store_count": 214,
+                     *           "created_at": "2026-12-01T12:00:00Z",
+                     *           "refreshed_at": "2026-12-02T12:00:00.000000Z"
+                     *         }
+                     *       ],
+                     *       "has_more": false,
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The resources on this page. */
+                        data: {
+                            /**
+                             * @description The resource type.
+                             * @constant
+                             */
+                            object: "list";
+                            /**
+                             * Format: uuid
+                             * @description The list ID.
+                             */
+                            id: string;
+                            /** @description The name the list has in Shoplist. */
+                            name: string;
+                            /**
+                             * Format: uri
+                             * @description The address of the list in Shoplist.
+                             */
+                            url: string;
+                            /** @description The number of stores on the list, including any the plan does not show. */
+                            store_count: number;
+                            /**
+                             * Format: date-time
+                             * @description The UTC time when the list was made.
+                             */
+                            created_at: string;
+                            /** @description The UTC time when the list was last brought up to date. */
+                            refreshed_at: string | null;
+                        }[];
+                        /** @description Whether additional results are available. */
+                        has_more: boolean;
+                        /** @description The opaque cursor for the next page, or null at the end. */
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "invalid_request";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#invalid_request";
+                        /** @constant */
+                        title?: "Invalid request";
+                        /** @constant */
+                        status?: 400;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "unauthenticated";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#unauthenticated";
+                        /** @constant */
+                        title?: "Unauthenticated";
+                        /** @constant */
+                        status?: 401;
+                    };
+                };
+            };
+            /** @description API access suspended / Key owner unavailable / Insufficient scope */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "api_access_suspended";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#api_access_suspended";
+                        /** @constant */
+                        title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "key_owner_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#key_owner_unavailable";
+                        /** @constant */
+                        title?: "Key owner unavailable";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "insufficient_scope";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#insufficient_scope";
+                        /** @constant */
+                        title?: "Insufficient scope";
+                        /** @constant */
+                        status?: 403;
+                    });
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "rate_limited";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#rate_limited";
+                        /** @constant */
+                        title?: "Rate limit exceeded";
+                        /** @constant */
+                        status?: 429;
+                    };
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "internal_error";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#internal_error";
+                        /** @constant */
+                        title?: "Internal error";
+                        /** @constant */
+                        status?: 500;
+                    };
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "service_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#service_unavailable";
+                        /** @constant */
+                        title?: "Service unavailable";
+                        /** @constant */
+                        status?: 503;
+                    };
+                };
+            };
+        };
+    };
+    listListStores: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                joined_after?: string;
+                include?: string;
+            };
+            header?: never;
+            path: {
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "object": "list_store",
+                     *           "reason": "Dropped Example Reviews",
+                     *           "reason_at": "2026-12-01T18:00:00Z",
+                     *           "joined_at": "2026-12-02T12:00:00.000000Z",
+                     *           "status": "not_contacted",
+                     *           "note": null,
+                     *           "store": {
+                     *             "object": "store",
+                     *             "id": "32e4d994-807a-4d54-912b-4762d452bd12",
+                     *             "domain": "shop.example",
+                     *             "name": "Example Shop",
+                     *             "status": "closed",
+                     *             "url": "https://shop.example",
+                     *             "other_domains": [],
+                     *             "myshopify_domain": "example-shop.myshopify.com",
+                     *             "shopify_shop_id": "123456789",
+                     *             "description": null,
+                     *             "logo_url": null,
+                     *             "category": null,
+                     *             "subcategory": null,
+                     *             "first_recorded_at": "2026-10-01T12:00:00Z",
+                     *             "last_checked_at": "2026-12-01T12:00:00Z",
+                     *             "location": {
+                     *               "country": "US",
+                     *               "state": null,
+                     *               "city": null,
+                     *               "currency": "USD",
+                     *               "ships_to_countries": [
+                     *                 "US",
+                     *                 "CA"
+                     *               ]
+                     *             },
+                     *             "apps": {
+                     *               "total": 1,
+                     *               "returned": 1,
+                     *               "truncated": false,
+                     *               "items": [
+                     *                 {
+                     *                   "id": "c7d45447-7446-4eb8-9af6-b62c0bfdc3ed",
+                     *                   "handle": "example-app",
+                     *                   "name": "Example App",
+                     *                   "category": null,
+                     *                   "developer": "Example Developer",
+                     *                   "first_detected_at": "2026-11-01T12:00:00Z",
+                     *                   "currently_installed": true
+                     *                 }
+                     *               ]
+                     *             }
+                     *           }
+                     *         }
+                     *       ],
+                     *       "has_more": false,
+                     *       "next_cursor": null
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The resources on this page. */
+                        data: {
+                            /**
+                             * @description The resource type.
+                             * @constant
+                             */
+                            object: "list_store";
+                            /** @description What happened at the store, in the words the list shows, such as an app it dropped. */
+                            reason: string | null;
+                            /** @description The UTC time when that was first seen. */
+                            reason_at: string | null;
+                            /** @description The UTC time when the store joined the list, or null when the list does not count it as new, such as a store it opened with. */
+                            joined_at: string | null;
+                            /**
+                             * @description Where the team is with the store.
+                             * @enum {string}
+                             */
+                            status: "not_contacted" | "contacted" | "replied" | "won";
+                            /** @description The note the team keeps on the store. */
+                            note: string | null;
+                            /** @description The store. */
+                            store: {
+                                /**
+                                 * @description The resource type.
+                                 * @constant
+                                 */
+                                object: "store";
+                                /** @description The opaque store identifier, which clients should treat as an uninterpreted string. */
+                                id: string;
+                                /** @description The primary domain of the store. */
+                                domain: string;
+                                /** @description The display name of the store. */
+                                name: string | null;
+                                /**
+                                 * @description The observed storefront availability.
+                                 * @enum {string}
+                                 */
+                                status: "open" | "closed" | "password_protected";
+                                /** @description The absolute storefront URL (https:// or http://), or null. */
+                                url: string | null;
+                                /** @description The other observed domains belonging to the same Shopify shop. */
+                                other_domains: string[];
+                                /** @description The store subdomain on myshopify.com. */
+                                myshopify_domain: string | null;
+                                /** @description The Shopify numeric shop identifier encoded as decimal digits. */
+                                shopify_shop_id: string | null;
+                                /** @description The description of the store. */
+                                description: string | null;
+                                /** @description The URL of the store logo. */
+                                logo_url: string | null;
+                                /** @description The top-level Shopify store taxonomy category. */
+                                category: string | null;
+                                /** @description The Shopify store taxonomy subcategory. */
+                                subcategory: string | null;
+                                /** @description The UTC time when Shoplist first recorded the store facts. */
+                                first_recorded_at: string | null;
+                                /** @description The UTC time when Shoplist last checked the storefront for apps. */
+                                last_checked_at: string | null;
+                                /** @description The store location, currency, and shipping destinations. */
+                                location?: {
+                                    /** @description The store country as an uppercase ISO 3166-1 alpha-2 code. */
+                                    country: string | null;
+                                    /** @description The state or province of the store. */
+                                    state: string | null;
+                                    /** @description The city of the store. */
+                                    city: string | null;
+                                    /** @description The store currency as an uppercase ISO 4217 code. */
+                                    currency: string | null;
+                                    /** @description The countries the store ships to as uppercase ISO 3166-1 alpha-2 codes. */
+                                    ships_to_countries: string[];
+                                };
+                                /** @description The company facts associated with the store. */
+                                company?: {
+                                    /** @description The estimated company headcount. */
+                                    employees: {
+                                        /** @description The estimated headcount as a number of employees. */
+                                        count: number | null;
+                                        /** @description The lower bound of the headcount range in employees. */
+                                        min: number | null;
+                                        /** @description The upper bound of the headcount range in employees. */
+                                        max: number | null;
+                                        /** @description The display label for the headcount estimate. */
+                                        label: string;
+                                    } | null;
+                                    /** @description The estimated company revenue range per year. */
+                                    estimated_annual_revenue: {
+                                        /** @description The display label for the annual revenue range. */
+                                        label: string;
+                                        /** @description The inclusive lower bound of estimated annual revenue in whole USD. */
+                                        min_usd: number;
+                                        /** @description The exclusive upper bound of estimated annual revenue in whole USD, with null for an open-ended range. */
+                                        max_usd: number | null;
+                                    } | null;
+                                    /** @description The four-digit calendar year when the company was founded. */
+                                    founded_year: number | null;
+                                    /** @description The company location formatted as city, region, and country where available. */
+                                    address: string | null;
+                                    /** @description The description of the company. */
+                                    description: string | null;
+                                    /** @description The number of followers on the company LinkedIn profile. */
+                                    linkedin_followers: number | null;
+                                    /** @description The name of the agency matched to the store. */
+                                    built_by_agency: string | null;
+                                    /** @description The recorded company funding totals and latest round. */
+                                    funding: {
+                                        /** @description The total funding raised in whole USD. */
+                                        total_usd: number | null;
+                                        /** @description The type of the most recent recorded funding round. */
+                                        latest_round: string | null;
+                                        /** @description The amount raised in the latest recorded funding round in whole USD. */
+                                        latest_amount_usd: number | null;
+                                        /** @description The calendar date of the latest recorded funding round. */
+                                        latest_on: string | null;
+                                    } | null;
+                                };
+                                /** @description The relative traffic, ranking, and device mix of the store. */
+                                traffic?: {
+                                    /** @description The relative traffic score on an integer scale from 1 to 10. */
+                                    score: number | null;
+                                    /** @description The current Chrome UX Report traffic rank tier label, such as Top 10k. */
+                                    rank_tier: string | null;
+                                    /** @description The Chrome UX Report traffic rank tier label from one year earlier. */
+                                    rank_tier_year_ago: string | null;
+                                    /** @description The direction of change in the Chrome UX Report traffic ranking. */
+                                    rank_trend: string | null;
+                                    /** @description The latest Chrome UX Report profile month in YYYY-MM format. */
+                                    rank_month: string | null;
+                                    /** @description The ranked traffic markets in source order as uppercase ISO 3166-1 alpha-2 codes. */
+                                    ranked_market_countries: string[];
+                                    /** @description The fraction of Chrome UX Report visits from phones, on a scale from 0 to 1. */
+                                    mobile_visit_share: number | null;
+                                };
+                                /** @description The currently installed apps detected on the store. */
+                                apps?: {
+                                    /** @description The total number of currently installed apps detected on the store. */
+                                    total: number;
+                                    /** @description The number of app records in items. */
+                                    returned: number;
+                                    /** @description Whether total exceeds the number of returned app records. */
+                                    truncated: boolean;
+                                    /** @description The returned records for currently installed apps. */
+                                    items: {
+                                        /** @description The opaque app identifier, which clients should treat as an uninterpreted string. */
+                                        id: string;
+                                        /** @description The Shopify App Store listing handle. */
+                                        handle: string | null;
+                                        /** @description The display name of the Shopify app. */
+                                        name: string;
+                                        /** @description The primary Shopify App Store category. */
+                                        category: string | null;
+                                        /** @description The display name of the developer. */
+                                        developer: string | null;
+                                        /** @description When Shoplist first detected this app on the store. It is not an install date. */
+                                        first_detected_at: string | null;
+                                        /**
+                                         * @description Whether the app is currently detected on the store.
+                                         * @constant
+                                         */
+                                        currently_installed: true;
+                                    }[];
+                                };
+                                /** @description The public business contact channels for the store. */
+                                contact_channels?: {
+                                    /** @description The primary public business email address for the store. */
+                                    primary_email: string | null;
+                                    /** @description The public business email addresses for the store. */
+                                    emails: string[];
+                                    /** @description The primary public business phone number for the store. */
+                                    primary_phone: string | null;
+                                    /** @description The public business phone numbers for the store. */
+                                    phones: string[];
+                                    /** @description The UTC time when the business contact channels were checked. */
+                                    checked_at: string | null;
+                                };
+                                /** @description The observed social profiles of the store. */
+                                social?: {
+                                    /** @description The URL of the store Instagram profile. */
+                                    instagram_url: string | null;
+                                    /** @description The number of followers on the store Instagram profile. */
+                                    instagram_followers: number | null;
+                                    /** @description The URL of the store Facebook page. */
+                                    facebook_url: string | null;
+                                    /** @description The URL of the store TikTok profile. */
+                                    tiktok_url: string | null;
+                                    /** @description The URL of the store X profile. */
+                                    x_url: string | null;
+                                    /** @description The URL of the store YouTube channel. */
+                                    youtube_url: string | null;
+                                    /** @description The URL of the store Pinterest profile. */
+                                    pinterest_url: string | null;
+                                    /** @description The URL of the store LinkedIn page. */
+                                    linkedin_url: string | null;
+                                };
+                                /** @description The observed Shopify storefront, checkout, catalog, and performance facts. */
+                                storefront?: {
+                                    /** @description Whether Shopify Plus was detected on the store, with null when unconfirmed. */
+                                    shopify_plus: true | null;
+                                    /** @description The detected storefront implementation type. */
+                                    storefront_type: string | null;
+                                    /** @description The current Shopify theme observed on the store. */
+                                    theme: {
+                                        /** @description The observed Shopify theme name. */
+                                        name: string | null;
+                                        /** @description The observed Shopify theme version. */
+                                        version: string | null;
+                                        /** @description Whether the matched theme is a paid theme. */
+                                        is_paid: boolean | null;
+                                    } | null;
+                                    /** @description The payment methods observed at checkout. */
+                                    payment_methods: string[];
+                                    /** @description The accepted payment card brands observed at checkout. */
+                                    accepted_cards: string[];
+                                    /** @description Whether the store offers Shop Pay Installments. */
+                                    shop_pay_installments: boolean | null;
+                                    /** @description The names of apps observed in checkout. */
+                                    checkout_apps: string[];
+                                    /** @description The number of products observed in the store catalog. */
+                                    product_count: number | null;
+                                    /** @description The number of collections observed in the store catalog. */
+                                    collection_count: number | null;
+                                    /** @description The observed Core Web Vitals assessment and measurements. */
+                                    core_web_vitals: {
+                                        /**
+                                         * @description Whether the store passes the Core Web Vitals assessment.
+                                         * @enum {string}
+                                         */
+                                        status: "pass" | "fail";
+                                        /** @description The 75th-percentile Largest Contentful Paint in milliseconds. */
+                                        lcp_ms: number | null;
+                                        /** @description The 75th-percentile Interaction to Next Paint in milliseconds. */
+                                        inp_ms: number | null;
+                                        /** @description The 75th-percentile Cumulative Layout Shift as a unitless score. */
+                                        cls: number | null;
+                                    } | null;
+                                };
+                            };
+                        }[];
+                        /** @description Whether additional results are available. */
+                        has_more: boolean;
+                        /** @description The opaque cursor for the next page, or null at the end. */
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "invalid_request";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#invalid_request";
+                        /** @constant */
+                        title?: "Invalid request";
+                        /** @constant */
+                        status?: 400;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "unauthenticated";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#unauthenticated";
+                        /** @constant */
+                        title?: "Unauthenticated";
+                        /** @constant */
+                        status?: 401;
+                    };
+                };
+            };
+            /** @description Plan required / Allowance exceeded */
+            402: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "plan_required";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#plan_required";
+                        /** @constant */
+                        title?: "Plan required";
+                        /** @constant */
+                        status?: 402;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "allowance_exceeded";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#allowance_exceeded";
+                        /** @constant */
+                        title?: "Allowance exceeded";
+                        /** @constant */
+                        status?: 402;
+                    });
+                };
+            };
+            /** @description API access suspended / Key owner unavailable / Insufficient scope */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "api_access_suspended";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#api_access_suspended";
+                        /** @constant */
+                        title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "key_owner_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#key_owner_unavailable";
+                        /** @constant */
+                        title?: "Key owner unavailable";
                         /** @constant */
                         status?: 403;
                     }) | (components["schemas"]["Problem"] & {
@@ -4537,6 +5456,46 @@ export interface operations {
                          */
                         traffic_tiers?: string[];
                         /**
+                         * @description Match stores by estimated monthly visits, from Chrome popularity data. Stores without an estimate never match.
+                         * @default []
+                         */
+                        monthly_visit_ranges?: ("Under 50K" | "50K–200K" | "200K–1M" | "1M–5M" | "5M–20M" | "20M+")[];
+                        /**
+                         * @description Match stores by the estimated headcount of the company behind them. Most stores have no estimate, and those never match.
+                         * @default []
+                         */
+                        employee_ranges?: ("1–10" | "11–50" | "51–200" | "201–500" | "501–1,000" | "1,001–5,000" | "5,001–10,000" | "10,001+")[];
+                        /**
+                         * @description Match stores whose real Chrome visitors have a good (passes) or poor (fails) experience on all of Google's Core Web Vitals. Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        core_web_vitals?: ("passes" | "fails")[];
+                        /**
+                         * @description Match stores by how long the main content takes to appear for real Chrome visitors (Largest Contentful Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        loading_times?: ("Up to 1 s" | "1.1–1.5 s" | "1.6–2.5 s" | "2.6–4 s" | "Over 4 s")[];
+                        /**
+                         * @description Match stores by how quickly the page reacts to a tap or click for real Chrome visitors (Interaction to Next Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        tap_response_times?: ("Up to 100 ms" | "125–200 ms" | "225–500 ms" | "Over 500 ms")[];
+                        /**
+                         * @description Match stores by how much the page jumps around while it loads for real Chrome visitors (Cumulative Layout Shift). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        layout_shifts?: ("0" | "0.05–0.1" | "0.15–0.25" | "Over 0.25")[];
+                        /**
+                         * @description Match stores by how well AI shopping assistants can read the store, 0 to 100. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_scores?: ("80–100" | "60–79" | "40–59" | "Under 40")[];
+                        /**
+                         * @description Match stores missing any of these things AI shopping assistants look for. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_gaps?: ("Product data" | "Price data" | "Stock data" | "Brand data" | "Barcodes (GTIN)" | "Review ratings" | "Shipping & returns" | "Price in the HTML" | "Text in the HTML" | "One main heading" | "Main content tag" | "Meta description" | "Image alt text" | "Button names" | "Organization data" | "Agent payments" | "Returns answer")[];
+                        /**
                          * @description Match stores using one of these theme IDs.
                          * @default []
                          */
@@ -4844,6 +5803,46 @@ export interface operations {
                          * @default []
                          */
                         traffic_tiers?: string[];
+                        /**
+                         * @description Match stores by estimated monthly visits, from Chrome popularity data. Stores without an estimate never match.
+                         * @default []
+                         */
+                        monthly_visit_ranges?: ("Under 50K" | "50K–200K" | "200K–1M" | "1M–5M" | "5M–20M" | "20M+")[];
+                        /**
+                         * @description Match stores by the estimated headcount of the company behind them. Most stores have no estimate, and those never match.
+                         * @default []
+                         */
+                        employee_ranges?: ("1–10" | "11–50" | "51–200" | "201–500" | "501–1,000" | "1,001–5,000" | "5,001–10,000" | "10,001+")[];
+                        /**
+                         * @description Match stores whose real Chrome visitors have a good (passes) or poor (fails) experience on all of Google's Core Web Vitals. Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        core_web_vitals?: ("passes" | "fails")[];
+                        /**
+                         * @description Match stores by how long the main content takes to appear for real Chrome visitors (Largest Contentful Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        loading_times?: ("Up to 1 s" | "1.1–1.5 s" | "1.6–2.5 s" | "2.6–4 s" | "Over 4 s")[];
+                        /**
+                         * @description Match stores by how quickly the page reacts to a tap or click for real Chrome visitors (Interaction to Next Paint). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        tap_response_times?: ("Up to 100 ms" | "125–200 ms" | "225–500 ms" | "Over 500 ms")[];
+                        /**
+                         * @description Match stores by how much the page jumps around while it loads for real Chrome visitors (Cumulative Layout Shift). Stores Google has no measurement for never match.
+                         * @default []
+                         */
+                        layout_shifts?: ("0" | "0.05–0.1" | "0.15–0.25" | "Over 0.25")[];
+                        /**
+                         * @description Match stores by how well AI shopping assistants can read the store, 0 to 100. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_scores?: ("80–100" | "60–79" | "40–59" | "Under 40")[];
+                        /**
+                         * @description Match stores missing any of these things AI shopping assistants look for. Stores we have not scored yet never match.
+                         * @default []
+                         */
+                        ai_readiness_gaps?: ("Product data" | "Price data" | "Stock data" | "Brand data" | "Barcodes (GTIN)" | "Review ratings" | "Shipping & returns" | "Price in the HTML" | "Text in the HTML" | "One main heading" | "Main content tag" | "Meta description" | "Image alt text" | "Button names" | "Organization data" | "Agent payments" | "Returns answer")[];
                         /**
                          * @description Match stores using one of these theme IDs.
                          * @default []
@@ -5439,6 +6438,823 @@ export interface operations {
             };
         };
     };
+    createTile: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "play_id": "shoplist-to-company",
+                 *       "target": {
+                 *         "kind": "company",
+                 *         "id": "b35bb519-9b3f-4682-a217-b3efbb2412ee"
+                 *       },
+                 *       "run_profile": "balanced",
+                 *       "publish": false
+                 *     }
+                 */
+                "application/json": {
+                    play_id: string;
+                    target: {
+                        /** @enum {string} */
+                        kind: "brand" | "app_developer" | "company";
+                        /** Format: uuid */
+                        id: string;
+                        domain?: string | null;
+                    } | {
+                        /** @constant */
+                        kind: "external";
+                        domain: string;
+                    };
+                    /** Format: uuid */
+                    seller_profile_id?: string;
+                    /** @enum {string} */
+                    run_profile?: "scripted" | "balanced" | "v1_crutch" | "whale";
+                    publish?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "object": "tile_job",
+                     *         "id": "5f0c6a8e-3b7d-5c41-9a2e-6d1b8f4c2a91",
+                     *         "status": "pending",
+                     *         "play_id": "shoplist-to-company",
+                     *         "run_profile": "balanced",
+                     *         "total_cost_cents": 0,
+                     *         "tile_id": null,
+                     *         "tile_url": null,
+                     *         "error": null,
+                     *         "created_at": "2026-12-08T12:00:00.000Z",
+                     *         "completed_at": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The requested resource. */
+                        data: {
+                            /** @constant */
+                            object: "tile_job";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "pending" | "running" | "ok" | "failed";
+                            play_id: string;
+                            run_profile: string;
+                            total_cost_cents: number;
+                            tile_id: string | null;
+                            tile_url: string | null;
+                            error: string | null;
+                            created_at: string;
+                            completed_at: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "invalid_request";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#invalid_request";
+                        /** @constant */
+                        title?: "Invalid request";
+                        /** @constant */
+                        status?: 400;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "unauthenticated";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#unauthenticated";
+                        /** @constant */
+                        title?: "Unauthenticated";
+                        /** @constant */
+                        status?: 401;
+                    };
+                };
+            };
+            /** @description Plan required */
+            402: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "plan_required";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#plan_required";
+                        /** @constant */
+                        title?: "Plan required";
+                        /** @constant */
+                        status?: 402;
+                    };
+                };
+            };
+            /** @description API access suspended / Insufficient scope */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "api_access_suspended";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#api_access_suspended";
+                        /** @constant */
+                        title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "insufficient_scope";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#insufficient_scope";
+                        /** @constant */
+                        title?: "Insufficient scope";
+                        /** @constant */
+                        status?: 403;
+                    });
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "not_found";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#not_found";
+                        /** @constant */
+                        title?: "Not found";
+                        /** @constant */
+                        status?: 404;
+                    };
+                };
+            };
+            /** @description Request in progress */
+            409: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "idempotency_in_progress";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#idempotency_in_progress";
+                        /** @constant */
+                        title?: "Request in progress";
+                        /** @constant */
+                        status?: 409;
+                    };
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "payload_too_large";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#payload_too_large";
+                        /** @constant */
+                        title?: "Payload too large";
+                        /** @constant */
+                        status?: 413;
+                    };
+                };
+            };
+            /** @description Idempotency key reused */
+            422: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "idempotency_key_reused";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#idempotency_key_reused";
+                        /** @constant */
+                        title?: "Idempotency key reused";
+                        /** @constant */
+                        status?: 422;
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "rate_limited";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#rate_limited";
+                        /** @constant */
+                        title?: "Rate limit exceeded";
+                        /** @constant */
+                        status?: 429;
+                    };
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "internal_error";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#internal_error";
+                        /** @constant */
+                        title?: "Internal error";
+                        /** @constant */
+                        status?: 500;
+                    };
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "service_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#service_unavailable";
+                        /** @constant */
+                        title?: "Service unavailable";
+                        /** @constant */
+                        status?: 503;
+                    };
+                };
+            };
+        };
+    };
+    getTileJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "object": "tile_job",
+                     *         "id": "5f0c6a8e-3b7d-5c41-9a2e-6d1b8f4c2a91",
+                     *         "status": "ok",
+                     *         "play_id": "shoplist-to-company",
+                     *         "run_profile": "balanced",
+                     *         "total_cost_cents": 0,
+                     *         "tile_id": "384e83cc-fcce-4641-89ba-ae7450cc485b",
+                     *         "tile_url": "https://shoplist.co/t/nodus-works-0G9CtUyIr1N8F7_FX661qQ",
+                     *         "error": null,
+                     *         "created_at": "2026-12-08T12:00:00.000Z",
+                     *         "completed_at": "2026-12-08T12:00:08.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The requested resource. */
+                        data: {
+                            /** @constant */
+                            object: "tile_job";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "pending" | "running" | "ok" | "failed";
+                            play_id: string;
+                            run_profile: string;
+                            total_cost_cents: number;
+                            tile_id: string | null;
+                            tile_url: string | null;
+                            error: string | null;
+                            created_at: string;
+                            completed_at: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "invalid_request";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#invalid_request";
+                        /** @constant */
+                        title?: "Invalid request";
+                        /** @constant */
+                        status?: 400;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "unauthenticated";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#unauthenticated";
+                        /** @constant */
+                        title?: "Unauthenticated";
+                        /** @constant */
+                        status?: 401;
+                    };
+                };
+            };
+            /** @description Plan required */
+            402: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "plan_required";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#plan_required";
+                        /** @constant */
+                        title?: "Plan required";
+                        /** @constant */
+                        status?: 402;
+                    };
+                };
+            };
+            /** @description API access suspended / Insufficient scope */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "api_access_suspended";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#api_access_suspended";
+                        /** @constant */
+                        title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "insufficient_scope";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#insufficient_scope";
+                        /** @constant */
+                        title?: "Insufficient scope";
+                        /** @constant */
+                        status?: 403;
+                    });
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "not_found";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#not_found";
+                        /** @constant */
+                        title?: "Not found";
+                        /** @constant */
+                        status?: 404;
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "rate_limited";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#rate_limited";
+                        /** @constant */
+                        title?: "Rate limit exceeded";
+                        /** @constant */
+                        status?: 429;
+                    };
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "internal_error";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#internal_error";
+                        /** @constant */
+                        title?: "Internal error";
+                        /** @constant */
+                        status?: 500;
+                    };
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "service_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#service_unavailable";
+                        /** @constant */
+                        title?: "Service unavailable";
+                        /** @constant */
+                        status?: 503;
+                    };
+                };
+            };
+        };
+    };
+    getTileDossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "object": "tile_dossier",
+                     *         "id": "384e83cc-fcce-4641-89ba-ae7450cc485b",
+                     *         "slug": "nodus-works-0G9CtUyIr1N8F7_FX661qQ",
+                     *         "status": "published",
+                     *         "play_id": "shoplist-to-company",
+                     *         "play_version": "1.0",
+                     *         "target_kind": "company",
+                     *         "target_name": "Nodus Works",
+                     *         "target_domain": "https://nodusworks.com/",
+                     *         "as_of": "2026-12-08T12:00:00.000Z",
+                     *         "tile_url": "https://shoplist.co/t/nodus-works-0G9CtUyIr1N8F7_FX661qQ",
+                     *         "public_dossier": {
+                     *           "schemaVersion": "dossier_v1",
+                     *           "evidence": []
+                     *         },
+                     *         "touchpoints": {
+                     *           "email1": {
+                     *             "subject": "Lookalike Shopify brands for Nodus Works",
+                     *             "body": "Sample draft."
+                     *           }
+                     *         },
+                     *         "masked_contacts": [
+                     *           {
+                     *             "contactId": "66666666-6666-4666-8666-666666666666",
+                     *             "maskedName": "Jane D.",
+                     *             "role": "Founder",
+                     *             "route": "named_person",
+                     *             "source": "rds_company_people"
+                     *           }
+                     *         ],
+                     *         "data_gaps": []
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The requested resource. */
+                        data: {
+                            /** @constant */
+                            object: "tile_dossier";
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            play_id: string;
+                            play_version: string;
+                            target_kind: string;
+                            target_name: string;
+                            target_domain: string | null;
+                            as_of: string;
+                            tile_url: string | null;
+                            public_dossier: {
+                                [key: string]: unknown;
+                            };
+                            touchpoints: {
+                                [key: string]: unknown;
+                            };
+                            masked_contacts: {
+                                contactId: string | null;
+                                maskedName: string;
+                                role: string | null;
+                                route: string;
+                                source: string;
+                            }[];
+                            data_gaps: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "invalid_request";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#invalid_request";
+                        /** @constant */
+                        title?: "Invalid request";
+                        /** @constant */
+                        status?: 400;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "unauthenticated";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#unauthenticated";
+                        /** @constant */
+                        title?: "Unauthenticated";
+                        /** @constant */
+                        status?: 401;
+                    };
+                };
+            };
+            /** @description Plan required */
+            402: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "plan_required";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#plan_required";
+                        /** @constant */
+                        title?: "Plan required";
+                        /** @constant */
+                        status?: 402;
+                    };
+                };
+            };
+            /** @description API access suspended / Insufficient scope */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "api_access_suspended";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#api_access_suspended";
+                        /** @constant */
+                        title?: "API access suspended";
+                        /** @constant */
+                        status?: 403;
+                    }) | (components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "insufficient_scope";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#insufficient_scope";
+                        /** @constant */
+                        title?: "Insufficient scope";
+                        /** @constant */
+                        status?: 403;
+                    });
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "not_found";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#not_found";
+                        /** @constant */
+                        title?: "Not found";
+                        /** @constant */
+                        status?: 404;
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "rate_limited";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#rate_limited";
+                        /** @constant */
+                        title?: "Rate limit exceeded";
+                        /** @constant */
+                        status?: 429;
+                    };
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "internal_error";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#internal_error";
+                        /** @constant */
+                        title?: "Internal error";
+                        /** @constant */
+                        status?: 500;
+                    };
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "X-Request-Id": string;
+                    "RateLimit-Limit"?: number;
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the rate limit resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        code?: "service_unavailable";
+                        /** @constant */
+                        type?: "https://shoplist.co/docs/errors#service_unavailable";
+                        /** @constant */
+                        title?: "Service unavailable";
+                        /** @constant */
+                        status?: 503;
+                    };
+                };
+            };
+        };
+    };
     getUsage: {
         parameters: {
             query?: never;
@@ -5654,6 +7470,14 @@ export interface operations {
                      *         ],
                      *         "categories": [],
                      *         "traffic_tiers": [],
+                     *         "monthly_visit_ranges": [],
+                     *         "employee_ranges": [],
+                     *         "core_web_vitals": [],
+                     *         "loading_times": [],
+                     *         "tap_response_times": [],
+                     *         "layout_shifts": [],
+                     *         "ai_readiness_scores": [],
+                     *         "ai_readiness_gaps": [],
                      *         "themes": [],
                      *         "currencies": [],
                      *         "ships_to": [],
@@ -5686,6 +7510,78 @@ export interface operations {
                             }[];
                             /** @description Store traffic tier options. */
                             traffic_tiers: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Estimated monthly visit range options. */
+                            monthly_visit_ranges: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Estimated company headcount range options. */
+                            employee_ranges: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for whether a store passes Google Core Web Vitals. */
+                            core_web_vitals: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for how long the main content takes to appear. */
+                            loading_times: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for how quickly a store reacts to a tap or click. */
+                            tap_response_times: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for how much a store page jumps around while it loads. */
+                            layout_shifts: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for how well AI shopping assistants can read a store. */
+                            ai_readiness_scores: {
+                                /** @description The value to send in the corresponding filter. */
+                                value: string;
+                                /** @description The display label of the filter option. */
+                                label: string;
+                                /** @description The number of active stores with this value. */
+                                stores: number;
+                            }[];
+                            /** @description Options for what a store is missing for AI shopping assistants. */
+                            ai_readiness_gaps: {
                                 /** @description The value to send in the corresponding filter. */
                                 value: string;
                                 /** @description The display label of the filter option. */

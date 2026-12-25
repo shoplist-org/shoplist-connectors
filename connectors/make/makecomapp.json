@@ -156,6 +156,21 @@
                     "samples": "modules/findAppStores/module.samples.iml.json"
                 }
             },
+            "watchListStores": {
+                "label": "Watch new stores on a list",
+                "description": "Triggers when a store joins one of your Shoplist lists, with the reason it is there.",
+                "moduleType": "trigger",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "staticParams": "modules/watchListStores/module.params.iml.json",
+                    "communication": "modules/watchListStores/module.communication.iml.json",
+                    "epoch": "modules/watchListStores/module.epoch.iml.json",
+                    "interface": "modules/watchListStores/module.interface.iml.json",
+                    "scope": "modules/watchListStores/module.scope.iml.json",
+                    "samples": "modules/watchListStores/module.samples.iml.json"
+                }
+            },
             "makeApiCall": {
                 "label": "Make an API Call",
                 "description": "Performs an arbitrary authorized API call.",
@@ -179,6 +194,15 @@
                 "codeFiles": {
                     "params": "rpcs/listCategories/rpc.params.iml.json",
                     "communication": "rpcs/listCategories/rpc.communication.iml.json"
+                }
+            },
+            "listLists": {
+                "label": "List store lists",
+                "connection": "oauth",
+                "altConnection": "apiKey",
+                "codeFiles": {
+                    "params": "rpcs/listLists/rpc.params.iml.json",
+                    "communication": "rpcs/listLists/rpc.communication.iml.json"
                 }
             }
         },

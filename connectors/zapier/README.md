@@ -1,6 +1,12 @@
 # Shoplist for Zapier
 
-Connect a Shoplist workspace with partner OAuth. The integration covers stores and apps. People, contact details and company facts stay in the API and the dashboard.
+Connect a Shoplist workspace with partner OAuth. The integration covers stores, apps and store lists. People, contact details and company facts stay in the API and the dashboard.
+
+| Trigger             | Starts a Zap                                                      |
+| ------------------- | ----------------------------------------------------------------- |
+| New Store on a List | When a store joins one of your lists, with the reason it is there |
+
+The trigger reads the stores that joined in the last three days, and Zapier passes each on once. Connections made before 1.3.0 need to reconnect to allow reading lists.
 
 | Action                | Result                                                    |
 | --------------------- | --------------------------------------------------------- |
