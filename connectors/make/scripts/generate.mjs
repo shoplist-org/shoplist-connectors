@@ -79,12 +79,14 @@ if (common !== oauthCommonFile) {
     save('makecomapp.json', manifest);
 }
 const extraScopes = Object.keys(openapi.components.securitySchemes.partnerOAuth.flows.authorizationCode.scopes).filter(
-    (scope) => !partnerOAuth.scopes.includes(scope),
+    // Shoplist's Make client isn't allowed exports.
+    (scope) => !partnerOAuth.scopes.includes(scope) && scope !== 'exports:write',
 );
 const scopeLabels = {
     offline_access: 'Stay connected when you are offline.',
     'stores:read': 'Search, count, and enrich stores.',
     'apps:read': 'Read Shopify App Store listings.',
+    'lists:read': 'Read your store lists, with your notes and statuses.',
     'contacts:search': 'Find masked contact previews.',
     'contacts:reveal': 'Read available contact details for unlocked stores.',
     'usage:read': 'Read API usage and billing-period allowances.',
@@ -177,24 +179,41 @@ save(oauthFiles.communication, {
 const modules = manifest.components.module;
 const requests = new Map();
 
-const categories = manifest.components.rpc.listCategories.codeFiles;
-const categoryLimit = 500;
-save(categories.params, [
-    {
-        name: 'limit',
-        label: 'Limit',
-        type: 'integer',
-        default: categoryLimit,
-        validate: { min: 1, max: categoryLimit },
-    },
-]);
-save(categories.communication, {
+// An RPC sees the calling module's parameters, so each picker pins its own limit in the URL.
+function saveOptions(key, max, { response, ...request }) {
+    const files = manifest.components.rpc[key].codeFiles;
+    save(files.params, [{ name: 'limit', label: 'Limit', type: 'integer', default: max, validate: { min: 1, max } }]);
+    save(files.communication, {
+        ...request,
+        response: {
+            limit: `{{min(${max}, max(1, parseNumber(toString(ifempty(parameters.limit, ${max})))))}}`,
+            ...response,
+        },
+    });
+    return `rpc://${key}?limit=${max}`;
+}
+
+const categoryOptions = saveOptions('listCategories', 500, {
     url: '/taxonomy',
     method: 'GET',
     response: {
-        limit: `{{min(${categoryLimit}, max(1, parseNumber(toString(ifempty(parameters.limit, ${categoryLimit})))))}}`,
         iterate: '{{body.data.categories}}',
         output: { label: '{{item.label}}', value: '{{item.value}}' },
+    },
+});
+// Make advises at most three requests to fill a picker or the epoch panel.
+const listOptions = saveOptions('listLists', 300, {
+    url: '/lists',
+    method: 'GET',
+    qs: { limit: 100 },
+    pagination: { condition: '{{body.has_more && body.next_cursor}}', qs: { cursor: '{{body.next_cursor}}' } },
+    response: {
+        iterate: '{{body.data}}',
+        output: {
+            // Lists can share a name, so the store count tells them apart.
+            label: "{{item.name + ' (' + formatNumber(item.store_count, 0, '.', ',') + if(item.store_count == 1, ' store)', ' stores)')}}",
+            value: '{{item.id}}',
+        },
     },
 });
 
@@ -234,8 +253,7 @@ const storeFilterFields = [
                   help,
                   type: 'select',
                   multiple: true,
-                  // A scenario's search limit must not truncate this picker.
-                  options: `rpc://listCategories?limit=${categoryLimit}`,
+                  options: categoryOptions,
                   validate: { maxItems: storeSearch.filters.properties[name].maxItems },
               }
             : listField(name, label, storeSearch.filters.properties[name], help),
@@ -485,6 +503,70 @@ saveModule(
     },
 );
 
+const newListStores = modules.watchListStores.codeFiles;
+const listPage = 100;
+const beforeAnyList = '1970-01-01T00:00:00Z';
+save(newListStores.staticParams, [
+    {
+        name: 'list',
+        label: 'List',
+        type: 'select',
+        required: true,
+        options: listOptions,
+        help: 'Shoplist refreshes your lists once a day.',
+    },
+    { ...include, default: [...include.default, 'contact_channels'] },
+    {
+        name: 'limit',
+        label: 'Limit',
+        type: 'integer',
+        required: true,
+        default: listPage,
+        validate: { min: 1, max: 3200 },
+        help: 'Maximum number of stores to return in one run. The next run continues with the rest.',
+    },
+]);
+requests.set('watchListStores', {
+    url: '/lists/{{encodeURL(parameters.list)}}/stores',
+    encodeUrl: false,
+    method: 'GET',
+    qs: {
+        // Results are newest first, so a run reads every new store, whatever its limit, to reach the oldest.
+        limit: listPage,
+        // Make's last date drops the microseconds of joined_at, and a limit can split stores that joined
+        // together. Going back a second returns that group again for Make to drop the ones it has processed.
+        // The time is always sent: without it the API also returns, and counts, stores with no joined_at.
+        joined_after: `{{if(data.lastDate, formatDate(addSeconds(data.lastDate, -1), 'YYYY-MM-DDTHH:mm:ss', 'UTC') + 'Z', '${beforeAnyList}')}}`,
+        include: "{{if(length(parameters.include) > 0, join(parameters.include, ','), undefined)}}",
+    },
+    pagination: {
+        condition: '{{body.has_more && body.next_cursor && length(distinct(temp.cursors)) == length(temp.cursors)}}',
+        qs: { cursor: '{{body.next_cursor}}' },
+    },
+    response: {
+        temp: { cursors: "{{add(ifempty(temp.cursors, parseJSON('[]')), body.next_cursor)}}" },
+        iterate: '{{body.data}}',
+        trigger: {
+            type: 'date',
+            order: 'desc',
+            id: '{{item.store.id}}',
+            date: '{{parseDate(item.joined_at)}}',
+        },
+        limit: '{{parameters.limit}}',
+    },
+});
+// The rest of the request comes from the module. One page keeps the picker's use of the store allowance small.
+save(newListStores.epoch, {
+    qs: { limit: listPage, joined_after: beforeAnyList },
+    response: {
+        limit: listPage,
+        output: {
+            label: '{{ifempty(item.store.name, item.store.domain)}}',
+            date: '{{parseDate(item.joined_at)}}',
+        },
+    },
+});
+
 const universal = modules.makeApiCall.codeFiles;
 const pathPrefix = /^(?:[a-z][a-z0-9+.-]*:\/\/[^/?#]*)?\/*/i;
 const pairField = (name, label, entryLabel, help) => ({
@@ -618,7 +700,7 @@ for (const [key, module] of Object.entries(modules)) {
         const path = apiVersionPath + request.url.replace(/{{encodeURL\(parameters\.(\w+)\)}}/g, '{$1}');
         const operation = openapi.paths[path][request.method.toLowerCase()];
         const { schema: response, example } = operation.responses['200'].content['application/json'];
-        const source = module.moduleType === 'search' ? 'item' : 'body';
+        const source = ['search', 'trigger'].includes(module.moduleType) ? 'item' : 'body';
         const output = source === 'item' ? response.properties.data.items : response;
         const outputFields = fields(output.properties);
         request.response.output = `{{${dateOutput(outputFields, source)}}}`;

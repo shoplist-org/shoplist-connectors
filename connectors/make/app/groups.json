@@ -4,6 +4,10 @@
         "modules": ["searchStores", "getStore", "enrichDomains", "countStores"]
     },
     {
+        "label": "Lists",
+        "modules": ["watchListStores"]
+    },
+    {
         "label": "Apps",
         "modules": ["getApp", "findAppStores"]
     },

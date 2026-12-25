@@ -138,14 +138,15 @@ describe('Make app deploy', () => {
         const out = vi.fn();
         expect(await runDeploy(['--', ...target], { env: {}, directory: fixture(null), connect, out })).toBe(0);
         const lines = out.mock.calls.map(([line]) => line);
-        expect(lines.filter((line: string) => line.endsWith('would create if missing'))).toHaveLength(12);
-        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(65);
+        expect(lines.filter((line: string) => line.endsWith('would create if missing'))).toHaveLength(14);
+        expect(lines.filter((line: string) => line.endsWith('would set and read back'))).toHaveLength(73);
         expect(lines).toContain('app/groups would set and read back');
         expect(lines).toContain('app/readme would set and read back');
         expect(lines.filter((line: string) => line.startsWith('function '))).toEqual([]);
         expect(lines).toContain('connection oauth/scopes would set and read back');
         expect(lines).toContain('connection oauth/common would set and read back');
         expect(lines).toContain('module makeApiCall/expect would set and read back');
+        expect(lines).toContain('module watchListStores/epoch would set and read back');
         expect(lines).toContain('rpc listCategories/api would set and read back');
         expect(connect).not.toHaveBeenCalled();
     });
@@ -211,9 +212,9 @@ describe('Make app deploy', () => {
         const out = vi.fn();
         const { requests, components, sections } = mockSdk();
         expect(await runDeploy(live, { env, directory, out })).toBe(0);
-        expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(12);
+        expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(14);
         // Every code section plus the app icon.
-        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(67);
+        expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(75);
         expect(
             requests.filter(
                 (request) => request.method === 'PUT' && request.path === '/api/v2/sdk/apps/shoplist-7utxuy/1/icon',
@@ -233,6 +234,9 @@ describe('Make app deploy', () => {
             typeId: 12,
             subtype: 'Universal',
             moduleInitMode: 'blank',
+        });
+        expect(components.get('/api/v2/sdk/apps/shoplist-7utxuy/1/modules/watchListStores')).toMatchObject({
+            typeId: 1,
         });
         for (const [remotePath, detail] of components) {
             if (remotePath.includes('/modules/') || remotePath.includes('/rpcs/')) {

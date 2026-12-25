@@ -29,7 +29,7 @@ import type {
 import { Make, MakeError } from '@makehq/sdk';
 
 // IDs and section aliases follow Make Apps Editor, revision c8290d1342bbde2384914313e2a604c636832025.
-const moduleTypes = { action: 4, search: 9, universal: 12 };
+const moduleTypes = { trigger: 1, action: 4, search: 9, universal: 12 };
 const appSections = { base: 'base', groups: 'groups', common: 'common', readme: 'readme' } as const satisfies Record<
     string,
     SDKAppSectionType | 'common' | 'readme'

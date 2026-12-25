@@ -35,7 +35,7 @@ type Request = {
     qs?: Record<string, string>;
     body?: Record<string, string | Record<string, string>>;
     response: Record<string, unknown>;
-    pagination?: Pick<Request, 'body' | 'headers'> & { condition: string };
+    pagination?: Pick<Request, 'body' | 'headers' | 'qs'> & { condition: string };
     log?: { sanitize: string[] };
 };
 type Field = {
@@ -93,6 +93,7 @@ const operationIds = {
     findContacts: 'searchContacts',
     revealContacts: 'revealContacts',
     findAppStores: 'listAppStores',
+    watchListStores: 'listListStores',
 };
 
 // Models the JavaScript-compatible expressions under test, without using Make's runtime.
@@ -134,7 +135,7 @@ describe('Make Custom App', () => {
         }
     });
 
-    it('exposes eight named operations and one universal module with both connection choices', () => {
+    it('exposes nine named operations and one universal module with both connection choices', () => {
         expect(manifest.origins).toHaveLength(1);
         expect(manifest.origins[0]).toMatchObject({
             appId: 'shoplist-7utxuy',
@@ -150,19 +151,29 @@ describe('Make Custom App', () => {
             expect(module.connection).toBe('oauth');
             expect(module.altConnection).toBe('apiKey');
             const searchModules = ['searchStores', 'findContacts', 'findAppStores'];
-            const standardType = searchModules.includes(key) ? 'search' : 'action';
-            expect(module.moduleType).toBe(key === 'makeApiCall' ? 'universal' : standardType);
+            const otherTypes: Record<string, string> = { makeApiCall: 'universal', watchListStores: 'trigger' };
+            expect(module.moduleType).toBe(otherTypes[key] ?? (searchModules.includes(key) ? 'search' : 'action'));
             expect(module.description!.length).toBeLessThan(120);
             expect(Object.keys(module.codeFiles)).toEqual(
-                expect.arrayContaining(['staticParams', 'mappableParams', 'communication', 'interface']),
+                expect.arrayContaining(['staticParams', 'communication', 'interface']),
             );
+            // Make's triggers have only static parameters, and only triggers have an epoch panel.
+            const trigger = module.moduleType === 'trigger';
+            expect('mappableParams' in module.codeFiles, key).toBe(!trigger);
+            expect('epoch' in module.codeFiles, key).toBe(trigger);
         }
+        const groups = readJson<{ label: string; modules: string[] }[]>(new URL('app/groups.json', app));
+        expect(groups.flatMap((group) => group.modules).sort()).toEqual(Object.keys(modules).sort());
+        expect(groups).toContainEqual({ label: 'Lists', modules: ['watchListStores'] });
     });
 
     it.each(Object.entries(operationIds))('%s matches the OpenAPI operation %s', (key, operationId) => {
         const module = modules[key];
         const request = readBlock<Request>(module, 'communication');
-        const parameters = readBlock<Field[]>(module, 'mappableParams');
+        const parameters = readBlock<Field[]>(
+            module,
+            module.moduleType === 'trigger' ? 'staticParams' : 'mappableParams',
+        );
         const pathParameters: string[] = [];
         const path = request.url.replace(/{{encodeURL\(parameters\.(\w+)\)}}/g, (_, name: string) => {
             pathParameters.push(name);
@@ -181,7 +192,7 @@ describe('Make Custom App', () => {
                 .map(({ name }) => name)
                 .sort(),
         );
-        expect(Object.keys(request.qs ?? {}).sort()).toEqual(
+        expect(Object.keys({ ...request.qs, ...request.pagination?.qs }).sort()).toEqual(
             operation.parameters
                 .filter((parameter) => parameter.in === 'query')
                 .map(({ name }) => name)
@@ -204,10 +215,12 @@ describe('Make Custom App', () => {
 
         if (request.body) expect(request.type).toBe('json');
         for (const [name, expression] of Object.entries({ ...request.body, ...request.qs })) {
-            if (name !== 'filters') expect(expression).toMatch(new RegExp(String.raw`parameters\.${name}\b`));
+            // The trigger sets its own page size and start time.
+            const fixed = module.moduleType === 'trigger' ? ['limit', 'joined_after'] : ['filters'];
+            if (!fixed.includes(name)) expect(expression).toMatch(new RegExp(String.raw`parameters\.${name}\b`));
         }
         if (pathParameters.length) expect(request).toMatchObject({ encodeUrl: false });
-        if (request.pagination) expect(Object.keys(request.pagination.body ?? {}).sort()).toEqual(bodyKeys);
+        if (request.pagination?.body) expect(Object.keys(request.pagination.body ?? {}).sort()).toEqual(bodyKeys);
 
         for (const parameter of parameters) {
             const bodyField = bodySchema?.properties[parameter.name];
@@ -323,6 +336,130 @@ describe('Make Custom App', () => {
         ]);
     });
 
+    it('lists every store list with its store count for either connection', () => {
+        expect(rpc.listLists).toMatchObject({ connection: 'oauth', altConnection: 'apiKey' });
+        const request = readBlock<Request>(rpc.listLists, 'communication');
+        expect(openapi.paths[`/v1${request.url}`].get.operationId).toBe('listLists');
+        expect(request).toMatchObject({
+            method: 'GET',
+            qs: { limit: 100 },
+            pagination: { condition: '{{body.has_more && body.next_cursor}}', qs: { cursor: '{{body.next_cursor}}' } },
+            response: {
+                limit: '{{min(300, max(1, parseNumber(toString(ifempty(parameters.limit, 300)))))}}',
+                iterate: '{{body.data}}',
+                output: { value: '{{item.id}}' },
+            },
+        });
+        const { label } = request.response.output as { label: string };
+        for (const [count, text] of [
+            [1, 'Stores to call (1 store)'],
+            [214, 'Stores to call (214 stores)'],
+            [1500, 'Stores to call (1,500 stores)'],
+        ] as const) {
+            const helpers = {
+                formatNumber: (value: number) => value.toLocaleString('en-US'),
+                when: (test: boolean, yes: string, no: string) => (test ? yes : no),
+                item: { name: 'Stores to call', store_count: count },
+            };
+            expect(evaluateIml(label.replaceAll('if(', 'when('), helpers)).toBe(text);
+        }
+    });
+
+    describe('Watch new stores on a list', () => {
+        const trigger = modules.watchListStores;
+        const request = readBlock<Request>(trigger, 'communication');
+
+        it('takes a list, the shared groups with contact channels, and a limit', () => {
+            const parameters = readBlock<(Field & { default?: unknown })[]>(trigger, 'staticParams');
+            const include = readBlock<(Field & { default: string[] })[]>(modules.searchStores, 'mappableParams').find(
+                ({ name }) => name === 'include',
+            )!;
+            expect(parameters).toEqual([
+                expect.objectContaining({
+                    name: 'list',
+                    type: 'select',
+                    required: true,
+                    options: 'rpc://listLists?limit=300',
+                }),
+                { ...include, default: [...include.default, 'contact_channels'] },
+                expect.objectContaining({ name: 'limit', required: true, default: 100 }),
+            ]);
+            expect(readBlock(trigger, 'scope')).toEqual(['lists:read']);
+        });
+
+        // Models Make's date functions on a last date that Make keeps to the millisecond.
+        const joinedAfter = (lastDate?: string) =>
+            evaluateIml<string>(request.qs!.joined_after.replace('if(', 'when('), {
+                data: { lastDate: lastDate && new Date(lastDate) },
+                when: (test: unknown, yes: string, no: string) => (test ? yes : no),
+                addSeconds: (date: Date | undefined, seconds: number) =>
+                    new Date((date?.getTime() ?? 0) + seconds * 1000),
+                formatDate: (date: Date, format: string, zone: string) => {
+                    expect([format, zone]).toEqual(['YYYY-MM-DDTHH:mm:ss', 'UTC']);
+                    return date.toISOString().slice(0, 19);
+                },
+            });
+
+        it.each(['2026-12-02T12:00:00.000000Z', '2026-12-02T12:00:00.123456Z', '2026-12-02T12:00:00.999999Z'])(
+            'asks again for every store that joined with the last one at %s',
+            (joinedAt) => {
+                const after = joinedAfter(joinedAt);
+                expect(after).toBe('2026-12-02T11:59:59Z');
+                expect(new Date(after).getTime()).toBeLessThan(new Date(joinedAt).getTime());
+            },
+        );
+
+        it('starts from the stores it received, never from the clock, and never asks for undated stores', () => {
+            expect(joinedAfter()).toBe('1970-01-01T00:00:00Z');
+            expect(JSON.stringify(request)).not.toMatch(/\bnow\b/);
+        });
+
+        it('reads every page of new stores whatever the limit', () => {
+            expect(request.qs?.limit).toBe(100);
+            expect(request.pagination).toEqual({
+                condition: expect.stringMatching(/^\{\{body\.has_more && body\.next_cursor && /),
+                qs: { cursor: '{{body.next_cursor}}' },
+            });
+            expect(request.pagination?.condition).not.toMatch(/limit|remaining/);
+        });
+
+        it('tells Make how to order stores and tell them apart', () => {
+            expect(request.response).toMatchObject({
+                iterate: '{{body.data}}',
+                limit: '{{parameters.limit}}',
+                trigger: {
+                    type: 'date',
+                    order: 'desc',
+                    id: '{{item.store.id}}',
+                    date: '{{parseDate(item.joined_at)}}',
+                },
+            });
+            const parsed = (request.response.output as string).match(/parseDate\([^)]+\)/g);
+            expect(parsed).toEqual(
+                [
+                    'reason_at',
+                    'joined_at',
+                    'store.first_recorded_at',
+                    'store.last_checked_at',
+                    'store.contact_channels.checked_at',
+                ].map((path) => `parseDate(item.${path})`),
+            );
+        });
+
+        it('offers one page of dated stores to start from', () => {
+            expect(readBlock(trigger, 'epoch')).toEqual({
+                qs: { limit: 100, joined_after: '1970-01-01T00:00:00Z' },
+                response: {
+                    limit: 100,
+                    output: {
+                        label: '{{ifempty(item.store.name, item.store.domain)}}',
+                        date: '{{parseDate(item.joined_at)}}',
+                    },
+                },
+            });
+        });
+    });
+
     it('uses the Make OAuth client by default and exchanges the same verifier with S256', () => {
         const oauth = readBlock<{
             authorize: Request & { qs: Record<string, string>; temp: Record<string, string> };
@@ -332,16 +469,15 @@ describe('Make Custom App', () => {
         }>(connection.oauth, 'communication');
         expect(connection.oauth.codeFiles.common).toBe('.secrets/oauth-common.json');
         expect(readBlock(connection.oauth, 'defaultScope')).toEqual(partnerOAuth.scopes);
-        expect(Object.keys(readBlock<Record<string, string>>(connection.oauth, 'scopeList'))).toEqual([
-            ...partnerOAuth.scopes,
-            'usage:read',
-        ]);
+        const scopeList = readBlock<Record<string, string>>(connection.oauth, 'scopeList');
+        expect(Object.keys(scopeList)).toEqual([...partnerOAuth.scopes, 'exports:write', 'usage:read']);
+        expect(scopeList['lists:read']).toBe('Read your store lists, with your notes and statuses.');
         expect(readBlock<Field[]>(connection.oauth, 'params')).toEqual([
             expect.objectContaining({ name: 'clientId', type: 'text', required: false, advanced: true }),
             expect.objectContaining({ name: 'clientSecret', type: 'password', required: false, advanced: true }),
             expect.objectContaining({
                 name: 'additionalScopes',
-                options: [{ value: 'usage:read', label: 'usage:read' }],
+                options: ['exports:write', 'usage:read'].map((scope) => ({ value: scope, label: scope })),
             }),
         ]);
         expect(oauth.authorize).toMatchObject({

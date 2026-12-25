@@ -1,0 +1,60 @@
+[
+    {
+        "name": "list",
+        "label": "List",
+        "type": "select",
+        "required": true,
+        "options": "rpc://listLists?limit=300",
+        "help": "Shoplist refreshes your lists once a day."
+    },
+    {
+        "name": "include",
+        "type": "select",
+        "label": "Include Groups",
+        "multiple": true,
+        "options": [
+            {
+                "value": "location",
+                "label": "Location"
+            },
+            {
+                "value": "company",
+                "label": "Company"
+            },
+            {
+                "value": "traffic",
+                "label": "Traffic"
+            },
+            {
+                "value": "apps",
+                "label": "Apps"
+            },
+            {
+                "value": "contact_channels",
+                "label": "Contact Channels"
+            },
+            {
+                "value": "social",
+                "label": "Social"
+            },
+            {
+                "value": "storefront",
+                "label": "Storefront"
+            }
+        ],
+        "advanced": true,
+        "default": ["location", "company", "traffic", "apps", "contact_channels"]
+    },
+    {
+        "name": "limit",
+        "label": "Limit",
+        "type": "integer",
+        "required": true,
+        "default": 100,
+        "validate": {
+            "min": 1,
+            "max": 3200
+        },
+        "help": "Maximum number of stores to return in one run. The next run continues with the rest."
+    }
+]

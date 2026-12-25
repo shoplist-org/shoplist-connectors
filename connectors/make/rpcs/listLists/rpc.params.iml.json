@@ -1,0 +1,12 @@
+[
+    {
+        "name": "limit",
+        "label": "Limit",
+        "type": "integer",
+        "default": 300,
+        "validate": {
+            "min": 1,
+            "max": 300
+        }
+    }
+]
