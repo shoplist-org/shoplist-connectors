@@ -459,6 +459,24 @@ export const listLists = {
 const newStoreWindowMs = 3 * 24 * 60 * 60 * 1000;
 const sampleSize = 3;
 
+// Zapier holds a Zap's runs when 100 or more start at once, until someone replays them. A busy
+// refresh is handed over in parts instead. The gap is longer than any plan waits between polls.
+const burstSize = 90;
+const burstGapMs = 20 * 60 * 1000;
+
+/** The stores due by now, newest first: each waits its turn behind the one `burstSize` before it. */
+function dueStores<T extends { joined_at: string | null }>(newestFirst: T[], now: number): T[] {
+    const dueAt: number[] = [];
+    return [...newestFirst]
+        .reverse()
+        .filter(({ joined_at }, index) => {
+            const turn = index < burstSize ? 0 : dueAt[index - burstSize] + burstGapMs;
+            dueAt.push(Math.max(joined_at ? Date.parse(joined_at) : 0, turn));
+            return dueAt[index] <= now;
+        })
+        .reverse();
+}
+
 export const newListStore = {
     key: 'newListStore',
     noun: 'Store',
@@ -475,7 +493,8 @@ export const newListStore = {
                 type: 'string' as const,
                 required: true,
                 dynamic: 'listLists.id.name',
-                helpText: 'Choose the list to watch. Lists refresh once a day.',
+                helpText:
+                    'Choose the list to watch. Lists refresh once a day. When many stores join at once, they arrive up to 90 at a time, every 20 minutes.',
             },
         ],
         sample: {
@@ -518,7 +537,8 @@ export const newListStore = {
                         maxResults,
                     ),
                 );
-                return found.map(({ store, reason, reason_at, joined_at, status, note }) => ({
+                const due = sampling ? found : dueStores(found, Date.now());
+                return due.map(({ store, reason, reason_at, joined_at, status, note }) => ({
                     ...store,
                     reason,
                     reason_at,

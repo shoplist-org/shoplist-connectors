@@ -429,6 +429,28 @@ describe('Shoplist Zapier actions', () => {
             vi.useRealTimers();
         });
 
+        it('hands over a busy refresh in parts, and every store in the end', async () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            // Newest first, as the API returns them.
+            const data = Array.from({ length: 205 }, (_, index) => joined(`store_${204 - index}`));
+            const minutesIn = async (minutes: number) => {
+                vi.setSystemTime(Date.parse('2026-12-02T12:00:00Z') + minutes * 60_000);
+                shoplist()
+                    .get('/v1/lists/list_one/stores')
+                    .query(true)
+                    .reply(200, { data, has_more: false, next_cursor: null });
+                const found = await testApp(perform, { authData, inputData });
+                return found.map(({ id }) => id);
+            };
+            const newestFirst = data.map((entry) => entry.store.id);
+
+            expect(await minutesIn(1)).toEqual(newestFirst.slice(-90));
+            expect(await minutesIn(19)).toHaveLength(90);
+            expect(await minutesIn(21)).toEqual(newestFirst.slice(-180));
+            expect(await minutesIn(41)).toEqual(newestFirst);
+            vi.useRealTimers();
+        });
+
         it('shows a few of the stores already on the list while a Zap is being set up', async () => {
             shoplist()
                 .get('/v1/lists/list_one/stores')
